@@ -20,37 +20,49 @@ type consumerFiles struct{}
 func (*consumerFiles) List(context.Context, host.ListFilters) ([]host.File, int, error) {
 	panic("unexpected list")
 }
+
 func (*consumerFiles) Create(context.Context, host.File) (int64, error) {
 	panic("unexpected create")
 }
+
 func (*consumerFiles) GetByID(context.Context, int64) (host.File, error) {
 	panic("unexpected get")
 }
+
 func (*consumerFiles) GetByIDForUpdate(context.Context, int64) (host.File, error) {
 	panic("unexpected lock")
 }
+
 func (*consumerFiles) Update(context.Context, int64, host.File) error {
 	panic("unexpected update")
 }
+
 func (*consumerFiles) DeleteByID(context.Context, int64) error {
 	panic("unexpected delete")
 }
+
 func (*consumerFiles) ClearPrimary(context.Context, string, int64, int64) error {
 	panic("unexpected clear primary")
 }
+
 func (*consumerFiles) SetPrimary(context.Context, int64, string, int64) error {
 	panic("unexpected set primary")
 }
+
 func (*consumerFiles) FinalizeUpload(context.Context, string, string, bool,
-	func(context.Context) (host.File, error)) (host.File, error) {
+	func(context.Context) (host.File, error),
+) (host.File, error) {
 	panic("unexpected finalize")
 }
+
 func (*consumerFiles) GetDeletionPlanForUpdate(context.Context, int64) (host.DeletionPlan, bool, error) {
 	panic("unexpected lock deletion plan")
 }
+
 func (*consumerFiles) SaveDeletionPlan(context.Context, host.DeletionPlan) error {
 	panic("unexpected save deletion plan")
 }
+
 func (*consumerFiles) CompleteDeletionPlan(context.Context, int64) error {
 	panic("unexpected complete deletion plan")
 }

@@ -24,9 +24,9 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 	var f host.File
 	err = s.RunInTx(ctx, func(ctx context.Context) error {
 		tx, _ := s.Tx(ctx)
-		claim := "INSERT INTO gouploads_finalizations(finalization_key,binding_hash) VALUES(?,?) "
+		claim := "INSERT INTO " + s.table(s.tables.Finalizations) + "(finalization_key,binding_hash) VALUES(?,?) "
 		if s.dialect == MySQL {
-			claim += "ON DUPLICATE KEY UPDATE finalization_key=gouploads_finalizations.finalization_key"
+			claim += "ON DUPLICATE KEY UPDATE finalization_key=" + s.table(s.tables.Finalizations) + ".finalization_key"
 		} else {
 			claim += "ON CONFLICT(finalization_key) DO NOTHING"
 		}
@@ -35,7 +35,7 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 		}
 		var existingBinding string
 		var saved sql.NullInt64
-		if err := tx.QueryRowContext(ctx, "SELECT binding_hash,file_id FROM gouploads_finalizations WHERE finalization_key=?"+s.lockingClause(), key).Scan(&existingBinding, &saved); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT binding_hash,file_id FROM "+s.table(s.tables.Finalizations)+" WHERE finalization_key=?"+s.lockingClause(), key).Scan(&existingBinding, &saved); err != nil {
 			return err
 		}
 		if binding != existingBinding {
@@ -56,7 +56,7 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 			// The S3 cleaner takes this same session-row lock before
 			// transitioning to cleaning or checking the committed handoff.
 			var status string
-			sel := "SELECT status FROM gouploads_tus_sessions WHERE finalization_key=?" + s.lockingClause()
+			sel := "SELECT status FROM " + s.table(s.tables.TUSSessions) + " WHERE finalization_key=?" + s.lockingClause()
 			if err := tx.QueryRowContext(ctx, sel, key).Scan(&status); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					return host.ErrFinalizationGone
@@ -74,7 +74,7 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 		if f.ID <= 0 {
 			return errors.New("sqlfiles: finalization callback returned an empty file")
 		}
-		tag, err := tx.ExecContext(ctx, "UPDATE gouploads_finalizations SET file_id=? WHERE finalization_key=? AND file_id IS NULL", f.ID, key)
+		tag, err := tx.ExecContext(ctx, "UPDATE "+s.table(s.tables.Finalizations)+" SET file_id=? WHERE finalization_key=? AND file_id IS NULL", f.ID, key)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ func (s *Store) GetDeletionPlanForUpdate(ctx context.Context, id int64) (host.De
 	}
 	var body []byte
 	var completed sql.NullInt64
-	err = tx.QueryRowContext(ctx, "SELECT payload,completed_at FROM gouploads_file_deletions WHERE file_id=?"+s.lockingClause(), id).Scan(&body, &completed)
+	err = tx.QueryRowContext(ctx, "SELECT payload,completed_at FROM "+s.table(s.tables.FileDeletions)+" WHERE file_id=?"+s.lockingClause(), id).Scan(&body, &completed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return host.DeletionPlan{}, false, nil
 	}
@@ -129,7 +129,7 @@ func (s *Store) SaveDeletionPlan(ctx context.Context, plan host.DeletionPlan) er
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO gouploads_file_deletions(file_id,payload) VALUES(?,?)", plan.File.ID, string(body))
+	_, err = tx.ExecContext(ctx, "INSERT INTO "+s.table(s.tables.FileDeletions)+"(file_id,payload) VALUES(?,?)", plan.File.ID, string(body))
 	return err
 }
 
@@ -138,7 +138,7 @@ func (s *Store) CompleteDeletionPlan(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	tag, err := tx.ExecContext(ctx, "UPDATE gouploads_file_deletions SET completed_at=? WHERE file_id=? AND completed_at IS NULL", time.Now().UnixMicro(), id)
+	tag, err := tx.ExecContext(ctx, "UPDATE "+s.table(s.tables.FileDeletions)+" SET completed_at=? WHERE file_id=? AND completed_at IS NULL", time.Now().UnixMicro(), id)
 	if err != nil {
 		return err
 	}

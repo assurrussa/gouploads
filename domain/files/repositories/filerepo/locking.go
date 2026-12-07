@@ -19,7 +19,7 @@ func (r *Repo) GetByIDForUpdate(ctx context.Context, id int64) (model.File, erro
 	if id <= 0 {
 		return model.File{}, fmt.Errorf("%s: invalid id", op)
 	}
-	query := querybuilder.BuilderDollar().Select(columns...).From(tableName).
+	query := querybuilder.BuilderDollar().Select(columns...).From(r.tables.SQL(tableName)).
 		Where(squirrel.Eq{columnID: id, columnDeletedAt: nil}).Limit(1).Suffix("FOR UPDATE")
 	var file model.File
 	if err := r.pgsql.DB().ScanOnex(ctx, op, &file, query); err != nil {

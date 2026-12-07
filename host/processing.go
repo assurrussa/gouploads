@@ -14,11 +14,15 @@ import (
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 
 	uploadconfig "github.com/assurrussa/gouploads/config"
+	"github.com/assurrussa/gouploads/domain/files/repositories/filerepo"
+	"github.com/assurrussa/gouploads/domain/files/service/tusupload"
 	"github.com/assurrussa/gouploads/domain/files/service/uploadservice"
 	"github.com/assurrussa/gouploads/domain/files/shared/fileurl"
 	deletefile "github.com/assurrussa/gouploads/domain/files/usecases/command/delete_file"
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	"github.com/assurrussa/gouploads/internal/filejobs"
+	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
 type ProcessingMode = uploadconfig.ProcessingMode
@@ -68,6 +72,24 @@ type OriginalRuntime struct {
 // NewOriginalRuntime assembles the existing PostgreSQL runtime. Its public
 // contract and concrete repository are retained for existing consumers.
 func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalRuntime, error) {
+	return NewOriginalRuntimeWithPostgresTables(cfg, deps, PostgresTableNames{})
+}
+
+// PostgresTableNames selects the GoUploads relations and the Outbox tables
+// read by file job diagnostics. Empty options preserve legacy names.
+type PostgresTableNames = uploadtables.PostgresNames
+
+// PostgresTablesWithPrefix creates a new layout. Use "gouploads_" for new
+// applications or "" for the historic names. Per-table overrides win.
+func PostgresTablesWithPrefix(prefix string, overrides PostgresTableNames) (PostgresTableNames, error) {
+	return uploadtables.PrefixPostgres(prefix, overrides)
+}
+
+// NewOriginalRuntimeWithPostgresTables configures a distinct PostgreSQL layout.
+// Migrate the chosen names explicitly and configure Outbox consistently.
+func NewOriginalRuntimeWithPostgresTables(
+	cfg StorageConfig, deps OriginalRuntimeDeps, names PostgresTableNames,
+) (*OriginalRuntime, error) {
 	cfg, err := normalizeOriginalProcessing(cfg)
 	if err != nil {
 		return nil, err
@@ -75,7 +97,15 @@ func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalR
 	if nilRuntimeDependency(deps.Database) || nilRuntimeDependency(deps.Transaction) || nilRuntimeDependency(deps.Outbox) {
 		return nil, errors.New("original runtime requires database, transaction manager and outbox")
 	}
-	repo, err := NewFileRepo(deps.Database, deps.Transaction)
+	names, err = uploadtables.ResolvePostgres(names)
+	if err != nil {
+		return nil, err
+	}
+	defaults, _ := uploadtables.ResolvePostgres(PostgresTableNames{})
+	if _, associates := deps.Outbox.(filejobs.AssociatedPutter); associates && names != defaults {
+		return nil, errors.New("file job association producers are not supported by the named PostgreSQL runtime")
+	}
+	repo, err := filerepo.NewWithPostgresTables(filerepo.NewOptions(deps.Database, deps.Transaction), names)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +113,7 @@ func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalR
 		Transaction: deps.Transaction, Files: repo, Outbox: deps.Outbox,
 		Logger: deps.Logger, Events: deps.Events, Storage: deps.Storage, ContentScanner: deps.ContentScanner,
 	}, func(cfg StorageConfig) (TusStore, error) {
-		return NewTusStore(cfg, deps.Database)
+		return tusupload.BuildDurableStoreWithPostgresTables(cfg, deps.Database, names)
 	})
 	if err != nil {
 		return nil, err
@@ -100,12 +130,16 @@ func normalizeOriginalProcessing(cfg StorageConfig) (StorageConfig, error) {
 		return StorageConfig{}, err
 	}
 	if normalized.ProcessingMode != ProcessingOriginalOnly {
-		return StorageConfig{}, errors.New("NewOriginalRuntime requires original_only; use explicit media pipeline wiring for media_resizer")
+		return StorageConfig{}, errors.New(
+			"NewOriginalRuntime requires original_only; use explicit media pipeline wiring for media_resizer",
+		)
 	}
 	return normalized, nil
 }
 
-func buildOriginalRuntime(cfg StorageConfig, deps OriginalPersistence, buildTus func(StorageConfig) (TusStore, error)) (*PersistentOriginalRuntime, error) {
+func buildOriginalRuntime(
+	cfg StorageConfig, deps OriginalPersistence, buildTus func(StorageConfig) (TusStore, error),
+) (*PersistentOriginalRuntime, error) {
 	var err error
 	if nilRuntimeDependency(deps.Files) || nilRuntimeDependency(deps.Transaction) || nilRuntimeDependency(deps.Outbox) {
 		return nil, errors.New("original runtime requires file persistence, transaction manager and outbox")

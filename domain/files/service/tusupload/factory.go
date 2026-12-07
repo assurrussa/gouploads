@@ -13,6 +13,7 @@ import (
 
 	"github.com/assurrussa/gouploads/config"
 	"github.com/assurrussa/gouploads/infrastructure/storage/files/s3store"
+	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
 func BuildDurableStore(storageCfg config.StorageConfig, database pgsql.Client) (Store, error) {
@@ -31,12 +32,35 @@ func buildS3Store(storageCfg config.StorageConfig, database pgsql.Client) (Store
 	return buildS3StoreWithRepository(storageCfg, repo)
 }
 
-// BuildDurableStoreWithSQL wires the same S3 store to SQL-backed protocol state.
-func BuildDurableStoreWithSQL(storageCfg config.StorageConfig, dialect string, pool *sql.DB, tx SQLSessionTransactions) (Store, error) {
+// BuildDurableStoreWithPostgresTables uses one configured PostgreSQL layout.
+func BuildDurableStoreWithPostgresTables(
+	storageCfg config.StorageConfig, database pgsql.Client, names uploadtables.PostgresNames,
+) (Store, error) {
 	if storageCfg.Driver != config.StorageDriverS3 {
 		return NewFileStore(filepath.Join(storageCfg.Local.Root, "tmp", "tus"))
 	}
-	repo, err := NewSQLSessionRepository(dialect, pool, tx)
+	repo, err := newPostgresSessionRepositoryWithTables(database, names)
+	if err != nil {
+		return nil, err
+	}
+	return buildS3StoreWithRepository(storageCfg, repo)
+}
+
+// BuildDurableStoreWithSQL wires the same S3 store to SQL-backed protocol state.
+func BuildDurableStoreWithSQL(
+	storageCfg config.StorageConfig, dialect string, pool *sql.DB, tx SQLSessionTransactions,
+) (Store, error) {
+	return BuildDurableStoreWithSQLTables(storageCfg, dialect, pool, tx, "gouploads_tus_sessions", "gouploads_finalizations")
+}
+
+// BuildDurableStoreWithSQLTables uses the same durable store with configured SQL names.
+func BuildDurableStoreWithSQLTables(
+	storageCfg config.StorageConfig, dialect string, pool *sql.DB, tx SQLSessionTransactions, sessions, finalizations string,
+) (Store, error) {
+	if storageCfg.Driver != config.StorageDriverS3 {
+		return NewFileStore(filepath.Join(storageCfg.Local.Root, "tmp", "tus"))
+	}
+	repo, err := newNamedSQLSessionRepository(dialect, pool, tx, sessions, finalizations)
 	if err != nil {
 		return nil, err
 	}

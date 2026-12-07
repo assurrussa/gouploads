@@ -18,6 +18,8 @@ import (
 	sqlitetx "github.com/assurrussa/outbox/backends/sqlite/storage/transaction"
 	"github.com/assurrussa/outbox/outbox"
 	"github.com/assurrussa/outbox/outbox/logger"
+
+	"github.com/assurrussa/gouploads/backends/internal/tablenames"
 )
 
 const (
@@ -57,6 +59,14 @@ type Producer struct {
 // New constructs Outbox repositories for mysql or sqlite. pool remains
 // caller-owned and must point to the database used for upload metadata.
 func New(driver string, pool *sql.DB) (*Runtime, error) {
+	names, err := tablenames.Resolve(tablenames.Options{})
+	if err != nil {
+		return nil, err
+	}
+	return NewWithTables(driver, pool, names)
+}
+
+func NewWithTables(driver string, pool *sql.DB, names tablenames.Names) (*Runtime, error) {
 	if pool == nil {
 		return nil, errors.New("gouploads outbox requires a database pool")
 	}
@@ -67,24 +77,24 @@ func New(driver string, pool *sql.DB) (*Runtime, error) {
 	var state *bindingState
 	switch driver {
 	case "mysql":
-		j, err := mysqljobs.New(client, mysqljobs.WithJobsTable(JobsTable),
-			mysqljobs.WithIdempotencyTable(IdempotencyTable))
+		j, err := mysqljobs.New(client, mysqljobs.WithJobsTable(names.Jobs),
+			mysqljobs.WithIdempotencyTable(names.Idempotency))
 		if err != nil {
 			return nil, err
 		}
-		f, err := mysqlfailed.New(client, mysqlfailed.WithFailedJobsTable(FailedJobsTable))
+		f, err := mysqlfailed.New(client, mysqlfailed.WithFailedJobsTable(names.FailedJobs))
 		if err != nil {
 			return nil, err
 		}
 		jobs, failed, tx = j, f, mysqltx.New(pool)
 		state = &bindingState{withTx: mysqltx.WithTx, getTx: mysqltx.GetTx}
 	case "sqlite":
-		j, err := sqlitejobs.New(client, sqlitejobs.WithJobsTable(JobsTable),
-			sqlitejobs.WithIdempotencyTable(IdempotencyTable))
+		j, err := sqlitejobs.New(client, sqlitejobs.WithJobsTable(names.Jobs),
+			sqlitejobs.WithIdempotencyTable(names.Idempotency))
 		if err != nil {
 			return nil, err
 		}
-		f, err := sqlitefailed.New(client, sqlitefailed.WithFailedJobsTable(FailedJobsTable))
+		f, err := sqlitefailed.New(client, sqlitefailed.WithFailedJobsTable(names.FailedJobs))
 		if err != nil {
 			return nil, err
 		}
