@@ -355,6 +355,8 @@ func TestServiceDeleteContracts(t *testing.T) {
 				}
 				ts.mockFileRepository.EXPECT().GetByID(ctx, int64(123)).Return(file, readErr)
 				if phase != "missing" && phase != "read failure" {
+					ts.mockTransactor.EXPECT().RunInTx(gomock.Any(), gomock.Any()).DoAndReturn(
+						func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) })
 					if phase == "afterjobs" {
 						req.AfterJobs = shared.NewFileEventAfterJobs("deleted_bind", owner)
 					}

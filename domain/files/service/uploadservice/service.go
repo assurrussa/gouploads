@@ -251,10 +251,12 @@ func (s *Service) DeleteFile(ctx context.Context, req DeleteRequest) error {
 	if err != nil {
 		return fmt.Errorf("marshal payload: %w", err)
 	}
-	if _, err := filejobs.Put(ctx, s.outbox, file, model.FileJobDeletion, deletedfilejob.JobName, payload, time.Now()); err != nil {
-		return fmt.Errorf("put outbox: %w", err)
-	}
-	return nil
+	return s.txManager.RunInTx(ctx, func(ctx context.Context) error {
+		if _, err := filejobs.Put(ctx, s.outbox, file, model.FileJobDeletion, deletedfilejob.JobName, payload, time.Now()); err != nil {
+			return fmt.Errorf("put outbox: %w", err)
+		}
+		return nil
+	})
 }
 
 func (s *Service) SetPrimary(ctx context.Context, req SetPrimaryRequest) error {

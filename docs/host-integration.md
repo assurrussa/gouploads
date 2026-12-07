@@ -482,3 +482,20 @@ uploader state and the existing lifecycle diagnostics. User event publishers
 receive no service upload notifications, including after-process callbacks.
 Service domain notifications, if needed, belong in the host's explicit outbox
 handler, not in a synthetic user WebSocket channel.
+
+## Supplying original-upload persistence
+
+`host.NewOriginalRuntime` remains the PostgreSQL integration and retains its
+existing concrete file repository. To supply application-owned persistence,
+use `host.NewOriginalRuntimeWithPersistence` and implement
+`host.OriginalFilePersistence`, `host.TransactionRunner` and
+`host.UploadOutbox`. All three must share one transaction: uploading file
+metadata, enqueueing the finalizer, and recording the finalization key are not
+separate writes. Implementations must preserve idempotent replay, row
+serialization, primary-file exclusivity and delete-plan durability.
+
+For local storage, the default TUS spool remains file-backed. A caller using
+S3 with custom persistence must provide a durable TUS store that agrees with the
+repository on finalization keys, time-limited claims and cleanup. The
+constructor does not migrate databases, run workers, or make the shipped
+PostgreSQL repositories portable by itself.
