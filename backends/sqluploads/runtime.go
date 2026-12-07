@@ -9,12 +9,20 @@ import (
 	"github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
 
+	"github.com/assurrussa/gouploads/backends/internal/tablenames"
 	"github.com/assurrussa/gouploads/backends/sqlfiles"
 	"github.com/assurrussa/gouploads/backends/sqloutbox"
 	"github.com/assurrussa/gouploads/host"
 )
 
+// TableOptions configures the MySQL or SQLite names used by migrations and runtime.
+type TableOptions = tablenames.Options
+
+// TableNames specifies any individual overrides for a database layout.
+type TableNames = tablenames.Names
+
 type Options struct {
+	Tables         TableOptions
 	Dialect        string
 	Pool           *sql.DB
 	Storage        host.StorageConfig
@@ -51,30 +59,46 @@ func (t transaction) RunInTx(ctx context.Context, fn func(context.Context) error
 // Migrate runs versioned, namespaced migrations explicitly. Retain Laravel's
 // separate migration history and serialize invocations through your deploy job.
 func Migrate(ctx context.Context, dialect string, pool *sql.DB) error {
-	files, err := sqlfiles.New(dialect, pool)
+	return MigrateWithTables(ctx, dialect, pool, TableOptions{})
+}
+
+// MigrateWithTables applies the configured layout. It never renames old tables.
+func MigrateWithTables(ctx context.Context, dialect string, pool *sql.DB, opts TableOptions) error {
+	names, err := tablenames.Resolve(opts)
 	if err != nil {
+		return err
+	}
+	files, err := sqlfiles.NewWithTables(dialect, pool, names)
+	if err != nil {
+		return err
+	}
+	if err := names.GuardMigration(ctx, dialect, pool); err != nil {
 		return err
 	}
 	if err := files.Migrate(ctx); err != nil {
 		return err
 	}
-	return sqloutbox.Migrate(ctx, dialect, pool)
+	return sqloutbox.MigrateWithTables(ctx, dialect, pool, names)
 }
 
 // New prepares the runtime and registers its worker handlers.
 // Workers are started separately after Migrate, and are never started here.
 func New(opts Options) (*Runtime, error) {
-	files, err := sqlfiles.New(opts.Dialect, opts.Pool)
+	names, err := tablenames.Resolve(opts.Tables)
 	if err != nil {
 		return nil, err
 	}
-	jobs, err := sqloutbox.New(opts.Dialect, opts.Pool)
+	files, err := sqlfiles.NewWithTables(opts.Dialect, opts.Pool, names)
+	if err != nil {
+		return nil, err
+	}
+	jobs, err := sqloutbox.NewWithTables(opts.Dialect, opts.Pool, names)
 	if err != nil {
 		return nil, err
 	}
 	var tusStore host.TusStore
 	if opts.Storage.Driver == host.StorageDriverS3 {
-		tusStore, err = host.NewSQLTusStore(opts.Storage, opts.Dialect, opts.Pool, files)
+		tusStore, err = host.NewSQLTusStoreWithTables(opts.Storage, opts.Dialect, opts.Pool, files, names.TUSSessions, names.Finalizations)
 		if err != nil {
 			return nil, err
 		}

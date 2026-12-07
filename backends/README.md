@@ -34,3 +34,32 @@ original schema. For a new installation sharing a PostgreSQL database with
 Laravel, use the existing runtime on a separate schema/search path so the
 two queue schemas do not collide. Do not move an existing database or
 change its search path without an explicit migration plan.
+
+## MySQL and SQLite table names
+
+Use the same layout for seeding or migrations and at runtime. Leaving the
+configuration unset retains the existing `gouploads_` layout:
+
+```go
+prefix := "media_"
+tables := sqluploads.TableOptions{
+    Prefix: &prefix,
+    Overrides: sqluploads.TableNames{TUSSessions: "video_upload_sessions"},
+}
+if err := sqluploads.MigrateWithTables(ctx, dialect, pool, tables); err != nil {
+    return err
+}
+runtime, err := sqluploads.New(sqluploads.Options{
+    Dialect: dialect, Pool: pool, Storage: storage, Tables: tables,
+})
+```
+
+Set `prefix := ""` only when intentionally targeting unprefixed tables. In a
+shared database ensure no configured name, especially `jobs`, belongs to
+Laravel or another queue system. Use portable SQL identifiers and ordinary
+(non-reserved) names for migration ledgers. Set a distinct migration ledger for
+each independent layout. Configuration does not rename tables or migrate
+existing data between layouts; plan such a move separately.
+
+The existing PostgreSQL runtime continues to support a separate schema and does
+not adopt these MySQL/SQLite identifier options.

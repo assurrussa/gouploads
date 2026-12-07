@@ -67,7 +67,7 @@ func (s *Store) Create(ctx context.Context, file host.File) (int64, error) {
 		return 0, err
 	}
 	args = append(args, file.Slug, file.CreatedAt.UnixMicro(), file.UpdatedAt.UnixMicro())
-	q := "INSERT INTO gouploads_files (" + mutable + ",slug,created_at,updated_at) VALUES (" + strings.Repeat("?,", len(args)-1) + "?)"
+	q := "INSERT INTO " + s.table(s.tables.Files) + " (" + mutable + ",slug,created_at,updated_at) VALUES (" + strings.Repeat("?,", len(args)-1) + "?)"
 	result, err := e.ExecContext(ctx, q, args...)
 	if err != nil {
 		return 0, err
@@ -88,7 +88,7 @@ func (s *Store) Update(ctx context.Context, id int64, file host.File) error {
 		return err
 	}
 	args = append(args, time.Now().UnixMicro(), id)
-	q := "UPDATE gouploads_files SET " + strings.ReplaceAll(mutable, ", ", "=?, ") + "=?, updated_at=? WHERE id=? AND deleted_at IS NULL"
+	q := "UPDATE " + s.table(s.tables.Files) + " SET " + strings.ReplaceAll(mutable, ", ", "=?, ") + "=?, updated_at=? WHERE id=? AND deleted_at IS NULL"
 	tag, err := e.ExecContext(ctx, q, args...)
 	if err != nil {
 		return err
@@ -112,7 +112,7 @@ func (s *Store) get(ctx context.Context, e executor, id int64, suffix string) (h
 	if id <= 0 {
 		return host.File{}, errors.New("sqlfiles: invalid file id")
 	}
-	f, err := scanFile(e.QueryRowContext(ctx, "SELECT "+reads+" FROM gouploads_files WHERE id=? AND deleted_at IS NULL"+suffix, id))
+	f, err := scanFile(e.QueryRowContext(ctx, "SELECT "+reads+" FROM "+s.table(s.tables.Files)+" WHERE id=? AND deleted_at IS NULL"+suffix, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return host.File{}, nil
 	}
@@ -144,7 +144,7 @@ func (s *Store) DeleteByID(ctx context.Context, id int64) error {
 		return err
 	}
 	now := time.Now().UnixMicro()
-	_, err = e.ExecContext(ctx, "UPDATE gouploads_files SET deleted_at=?,updated_at=? WHERE id=? AND deleted_at IS NULL", now, now, id)
+	_, err = e.ExecContext(ctx, "UPDATE "+s.table(s.tables.Files)+" SET deleted_at=?,updated_at=? WHERE id=? AND deleted_at IS NULL", now, now, id)
 	return err
 }
 
@@ -180,11 +180,11 @@ func (s *Store) List(ctx context.Context, f host.ListFilters) ([]host.File, int,
 	}
 	var total int
 	if !f.SkipTotal {
-		if err := e.QueryRowContext(ctx, "SELECT COUNT(*) FROM gouploads_files"+where, args...).Scan(&total); err != nil {
+		if err := e.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+s.table(s.tables.Files)+where, args...).Scan(&total); err != nil {
 			return nil, 0, err
 		}
 	}
-	rows, err := e.QueryContext(ctx, "SELECT "+reads+" FROM gouploads_files"+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", append(args, f.Limit, f.Offset)...)
+	rows, err := e.QueryContext(ctx, "SELECT "+reads+" FROM "+s.table(s.tables.Files)+where+" ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -225,7 +225,7 @@ func (s *Store) lockPrimary(ctx context.Context, tx *sql.Tx, object string, id i
 	if s.dialect == SQLite {
 		return nil // RunInTx has the writer lock already.
 	}
-	_, err := tx.ExecContext(ctx, "INSERT INTO gouploads_primary_locks(object_type,object_id) VALUES(?,?) ON DUPLICATE KEY UPDATE object_id=gouploads_primary_locks.object_id", object, id)
+	_, err := tx.ExecContext(ctx, "INSERT INTO "+s.table(s.tables.PrimaryLocks)+"(object_type,object_id) VALUES(?,?) ON DUPLICATE KEY UPDATE object_id="+s.table(s.tables.PrimaryLocks)+".object_id", object, id)
 	return err
 }
 
@@ -249,7 +249,7 @@ func (s *Store) ClearPrimary(ctx context.Context, object string, objectID, exclu
 		if err := s.lockPrimary(ctx, tx, object, objectID); err != nil {
 			return err
 		}
-		q := "UPDATE gouploads_files SET is_primary=false,updated_at=? WHERE object_type=? AND object_id=? AND is_primary AND deleted_at IS NULL"
+		q := "UPDATE " + s.table(s.tables.Files) + " SET is_primary=false,updated_at=? WHERE object_type=? AND object_id=? AND is_primary AND deleted_at IS NULL"
 		args := []any{time.Now().UnixMicro(), object, objectID}
 		if exclude > 0 {
 			if err := s.checkBinding(ctx, exclude, object, objectID); err != nil {
@@ -272,7 +272,7 @@ func (s *Store) SetPrimary(ctx context.Context, id int64, object string, objectI
 		if err := s.checkBinding(ctx, id, object, objectID); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE gouploads_files SET is_primary=true,updated_at=? WHERE id=? AND deleted_at IS NULL", time.Now().UnixMicro(), id)
+		_, err := tx.ExecContext(ctx, "UPDATE "+s.table(s.tables.Files)+" SET is_primary=true,updated_at=? WHERE id=? AND deleted_at IS NULL", time.Now().UnixMicro(), id)
 		return err
 	})
 }

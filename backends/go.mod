@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/assurrussa/gologger v0.1.0
-	github.com/assurrussa/gouploads v0.15.3-0.20261207152335-9aa98710ef4d
+	github.com/assurrussa/gouploads v0.15.3-0.20261207160942-0c91e7d7af80
 	github.com/assurrussa/outbox v0.17.0
 	github.com/assurrussa/outbox/backends/mysql v0.17.0
 	github.com/assurrussa/outbox/backends/sqlite v0.17.0

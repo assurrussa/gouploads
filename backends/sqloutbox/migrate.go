@@ -9,6 +9,8 @@ import (
 	"io/fs"
 
 	"github.com/pressly/goose/v3"
+
+	"github.com/assurrussa/gouploads/backends/internal/tablenames"
 )
 
 // MigrationTable is reserved for GoUploads Outbox schema updates. It does not
@@ -22,6 +24,14 @@ var migrations embed.FS
 // application's migration role before starting workers, not from runtime
 // construction. The deployment must serialize its migration invocations.
 func Migrate(ctx context.Context, driver string, pool *sql.DB) error {
+	names, err := tablenames.Resolve(tablenames.Options{})
+	if err != nil {
+		return err
+	}
+	return MigrateWithTables(ctx, driver, pool, names)
+}
+
+func MigrateWithTables(ctx context.Context, driver string, pool *sql.DB, names tablenames.Names) error {
 	if pool == nil {
 		return errors.New("gouploads outbox migration requires a database pool")
 	}
@@ -38,7 +48,7 @@ func Migrate(ctx context.Context, driver string, pool *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(dialect, pool, files, goose.WithTableName(MigrationTable))
+	provider, err := goose.NewProvider(dialect, pool, names.MigrationFS(files, driver), goose.WithTableName(names.OutboxMigrations))
 	if err != nil {
 		return err
 	}

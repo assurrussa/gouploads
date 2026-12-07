@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/assurrussa/gouploads/backends/internal/tablenames"
 	"github.com/assurrussa/gouploads/host"
 )
 
@@ -18,6 +19,7 @@ const (
 type Store struct {
 	pool    *sql.DB
 	dialect string
+	tables  tablenames.Names
 }
 
 type transactionKey struct{}
@@ -35,13 +37,21 @@ var (
 
 // New uses an application-owned pool; it does not run migrations or close it.
 func New(dialect string, pool *sql.DB) (*Store, error) {
+	names, err := tablenames.Resolve(tablenames.Options{})
+	if err != nil {
+		return nil, err
+	}
+	return NewWithTables(dialect, pool, names)
+}
+
+func NewWithTables(dialect string, pool *sql.DB, names tablenames.Names) (*Store, error) {
 	if pool == nil {
 		return nil, errors.New("sqlfiles: SQL pool is required")
 	}
 	if dialect != MySQL && dialect != SQLite {
 		return nil, fmt.Errorf("sqlfiles: unsupported dialect %q", dialect)
 	}
-	return &Store{pool: pool, dialect: dialect}, nil
+	return &Store{pool: pool, dialect: dialect, tables: names}, nil
 }
 
 // Tx gives a transaction to a collaborator such as the Outbox producer. It does
@@ -95,7 +105,7 @@ func (s *Store) RunInTx(ctx context.Context, fn func(context.Context) error) err
 	if s.dialect == SQLite {
 		// Obtain the writer lock before reading even for pools with deferred
 		// transactions. This prevents a snapshot that cannot become writable.
-		if _, err := tx.ExecContext(ctx, "UPDATE gouploads_writer SET id=id WHERE id=1"); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE "+s.table(s.tables.Writer)+" SET id=id WHERE id=1"); err != nil {
 			return fmt.Errorf("sqlfiles: acquire SQLite writer: %w", err)
 		}
 	}
@@ -104,6 +114,8 @@ func (s *Store) RunInTx(ctx context.Context, fn func(context.Context) error) err
 	}
 	return tx.Commit()
 }
+
+func (s *Store) table(name string) string { return tablenames.Quote(s.dialect, name) }
 
 func (s *Store) lockingClause() string {
 	if s.dialect == MySQL {

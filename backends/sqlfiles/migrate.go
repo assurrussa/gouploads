@@ -25,7 +25,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if s.dialect == SQLite {
 		dialect = goose.DialectSQLite3
 	}
-	p, err := goose.NewProvider(dialect, s.pool, scripts, goose.WithTableName("gouploads_schema_versions"))
+	p, err := goose.NewProvider(dialect, s.pool, s.tables.MigrationFS(scripts, s.dialect), goose.WithTableName(s.tables.FileMigrations))
 	if err != nil {
 		return err
 	}
