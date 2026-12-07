@@ -126,6 +126,8 @@ new applications should use the stable host facade.
 ## Supported packages and installation
 
 The stable runtime package is `github.com/assurrussa/gouploads/host`.
+MySQL and SQLite hosts can also use `github.com/assurrussa/gouploads/backends/sqluploads`
+from the [optional backend module](backends/README.md).
 External tests may use `github.com/assurrussa/gouploads/hosttest`.
 `reference/externalconsumer` defines the supported package list. Deep
 `domain/files/*`, `config`, `di`, `infrastructure/*` and `shared/*` packages are

@@ -355,7 +355,8 @@ Run the import policy against host repositories:
 go run ./cmd/importpolicy --repo-root .. --consumers site/backend,goadmin,site/fixtures/second-go-host
 ```
 
-Runtime host code should only import `gouploads/host`. Test files and packages
+Runtime host code uses `gouploads/host`. MySQL and SQLite hosts may also import
+`gouploads/backends/sqluploads` from the optional backend module. Test files and packages
 under `tests` or `testsupport` may import `gouploads/hosttest`. Deep
 `gouploads` imports in host runtime or test code are a boundary regression.
 Requested consumer roots are required to exist so the check cannot pass after a

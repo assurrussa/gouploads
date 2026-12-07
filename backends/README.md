@@ -6,6 +6,11 @@ The database pool remains application-owned. Pass the Laravel writer pool
 for a MySQL or SQLite application to keep both in the same database; do not
 pass an active Laravel/Eloquent transaction.
 
+The supported runtime import is
+`github.com/assurrussa/gouploads/backends/sqluploads`; other backend packages
+are implementation details. Run `make externalconsumer-backends-local` from
+the repository root to verify a separate consumer.
+
 1. Run `sqluploads.Migrate` explicitly from the serialized migration job.
    The file/TUS and Outbox migration histories are separate from the
    application. GoUploads and its Outbox use `gouploads_*` tables, never the

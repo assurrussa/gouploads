@@ -18,7 +18,8 @@ direct-source S3 integration, mandatory local-filesystem and MinIO/PostgreSQL
 portable-media E2E, real PostgreSQL media-continuation persistence,
 worker-service reconstruction and Retry-After scheduling,
 external consumer manifest, local
-clean consumer probe, integration-tag clean consumer probe, import-policy
+clean consumer probe, integration-tag clean consumer probe, separate optional
+SQL backend consumer probe, import-policy
 checker, and the full module test suite.
 The Makefile uses shared Go caches outside the checkout, rooted at
 `$(HOME)/dev/projects/.cache/go`. `GO_SHARED_CACHE_ROOT` and individual cache

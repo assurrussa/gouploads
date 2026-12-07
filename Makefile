@@ -26,7 +26,7 @@ release-version-check:
 	@printf '%s\n' "$(VERSION)" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$$' || \
 		(echo "VERSION must be an exact semver tag" && exit 2)
 
-source-readiness: check test-surface test-diagnostics-postgres-integration test-surface-integration test-tus-postgres-integration test-media-continuation-postgres-integration test-source-url-s3-integration test-portable-media-e2e test-originals-integration externalconsumer-local anonymous-source import-policy-site
+source-readiness: check test-surface test-diagnostics-postgres-integration test-surface-integration test-tus-postgres-integration test-media-continuation-postgres-integration test-source-url-s3-integration test-portable-media-e2e test-originals-integration externalconsumer-local externalconsumer-backends-local anonymous-source import-policy-site
 
 publish-readiness: release-version-check prepare source-readiness
 	@git diff --exit-code
@@ -130,3 +130,7 @@ anonymous-source:
 
 anonymous-published: release-version-check
 	sh ./scripts/anonymous-consumer.sh published "$(VERSION)"
+
+.PHONY: externalconsumer-backends-local
+externalconsumer-backends-local:
+	sh ./scripts/check-optional-backend-consumer.sh
