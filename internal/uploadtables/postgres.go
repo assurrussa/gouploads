@@ -14,8 +14,10 @@ type PostgresNames struct {
 	Jobs, FailedJobs                                           string
 }
 
-var defaults = PostgresNames{"files", "upload_sessions", "upload_finalizations", "file_deletions", "file_job_associations", "jobs", "jobs_failed"}
-var pgToken = regexp.MustCompile(`\b(files|upload_sessions|upload_finalizations|file_deletions|file_job_associations|jobs|jobs_failed)\b`)
+var (
+	defaults = PostgresNames{"files", "upload_sessions", "upload_finalizations", "file_deletions", "file_job_associations", "jobs", "jobs_failed"}
+	pgToken  = regexp.MustCompile(`\b(files|upload_sessions|upload_finalizations|file_deletions|file_job_associations|jobs|jobs_failed)\b`)
+)
 
 func PrefixPostgres(prefix string, n PostgresNames) (PostgresNames, error) {
 	current := []*string{&n.Files, &n.Sessions, &n.Finalizations, &n.Deletions, &n.JobAssociations, &n.Jobs, &n.FailedJobs}

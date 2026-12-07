@@ -54,10 +54,12 @@ CREATE TABLE gouploads_finalizations (finalization_key TEXT PRIMARY KEY, file_id
 	require.NoError(t, err)
 	actor := identity.NewUserID()
 	initial := s3Session{
-		Session: Session{ID: "upload", FinalizationKey: "finalization", Path: "key", UploadLength: 3,
+		Session: Session{
+			ID: "upload", FinalizationKey: "finalization", Path: "key", UploadLength: 3,
 			Metadata: map[string]string{"draft": "7"}, OriginalName: "draft.png", FileName: "draft.png",
 			OwnerID: 42, OwnerUUID: actor, Revision: 1, Status: StatusActive,
-			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()},
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		},
 		UploadID: "remote", ExpiresAt: time.Now().Add(-time.Minute).UTC(),
 	}
 	require.NoError(t, repo.Create(ctx, initial))

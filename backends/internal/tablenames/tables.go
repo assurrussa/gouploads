@@ -35,8 +35,10 @@ var logical = Names{
 }
 
 func fields(n *Names) []*string {
-	return []*string{&n.Files, &n.PrimaryLocks, &n.Finalizations, &n.FileDeletions, &n.Writer,
-		&n.TUSSessions, &n.Jobs, &n.FailedJobs, &n.Idempotency, &n.FileMigrations, &n.OutboxMigrations}
+	return []*string{
+		&n.Files, &n.PrimaryLocks, &n.Finalizations, &n.FileDeletions, &n.Writer,
+		&n.TUSSessions, &n.Jobs, &n.FailedJobs, &n.Idempotency, &n.FileMigrations, &n.OutboxMigrations,
+	}
 }
 
 func Resolve(opts Options) (Names, error) {

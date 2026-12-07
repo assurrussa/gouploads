@@ -12,8 +12,10 @@ import (
 	"github.com/assurrussa/gouploads/host"
 )
 
-const mutable = "user_id, manager_id, object_type, object_id, original_filename, filename, folder_path, provider, size, mime_type, moderate, block_cause, name, description, file_type, position, is_primary, url, locale, data, published_at"
-const reads = "id, " + mutable + ", slug, created_at, updated_at, deleted_at"
+const (
+	mutable = "user_id, manager_id, object_type, object_id, original_filename, filename, folder_path, provider, size, mime_type, moderate, block_cause, name, description, file_type, position, is_primary, url, locale, data, published_at"
+	reads   = "id, " + mutable + ", slug, created_at, updated_at, deleted_at"
+)
 
 type scanner interface{ Scan(...any) error }
 
@@ -52,9 +54,11 @@ func fileValues(f host.File) ([]any, error) {
 	if f.PublishedAt.Valid {
 		published = f.PublishedAt.Time.UnixMicro()
 	}
-	return []any{f.UserID, f.ManagerID, f.ObjectType.String(), f.ObjectID, f.OriginalFileName, f.FileName, f.FolderPath,
+	return []any{
+		f.UserID, f.ManagerID, f.ObjectType.String(), f.ObjectID, f.OriginalFileName, f.FileName, f.FolderPath,
 		f.Provider, f.Size, f.MimeType, f.Moderate, f.BlockCause, f.Name, f.Description, int64(f.FileType), f.Position,
-		f.IsPrimary, f.URL, f.Locale, string(data), published}, nil
+		f.IsPrimary, f.URL, f.Locale, string(data), published,
+	}, nil
 }
 
 func (s *Store) Create(ctx context.Context, file host.File) (int64, error) {
@@ -202,8 +206,10 @@ func (s *Store) List(ctx context.Context, f host.ListFilters) ([]host.File, int,
 
 func fileTypeFilter(raw string) (string, any, error) {
 	value := strings.ToLower(strings.TrimSpace(raw))
-	for _, typ := range []host.FileType{host.FileTypeUnknown, host.FileTypeImage, host.FileTypeVideo, host.FileTypePdf,
-		host.FileTypeDocx, host.FileTypeLink, host.FileTypeText, host.FileTypeAudio} {
+	for _, typ := range []host.FileType{
+		host.FileTypeUnknown, host.FileTypeImage, host.FileTypeVideo, host.FileTypePdf,
+		host.FileTypeDocx, host.FileTypeLink, host.FileTypeText, host.FileTypeAudio,
+	} {
 		if value == typ.String() || value == typ.ToString() {
 			return "file_type=?", int64(typ), nil
 		}

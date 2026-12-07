@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/assurrussa/gouploads/internal/uploadtables"
 	pgsql "github.com/assurrussa/outbox/backends/pgsql/storage"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
 const sessionColumns = `

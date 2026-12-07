@@ -206,7 +206,8 @@ func (s *sqlSessionRow) touch(now time.Time, ttl time.Duration) {
 }
 
 func (r *SQLSessionRepository) ClaimAppend(ctx context.Context, id string, expectedOffset int64,
-	owner string, leaseTTL, sessionTTL time.Duration) (s3Session, sessionClaim, error) {
+	owner string, leaseTTL, sessionTTL time.Duration,
+) (s3Session, sessionClaim, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
 		if s.Status == StatusReady {
 			return ErrUploadFinalized
@@ -231,7 +232,8 @@ func (r *SQLSessionRepository) ClaimAppend(ctx context.Context, id string, expec
 }
 
 func (r *SQLSessionRepository) CommitPart(ctx context.Context, id string, claim sessionClaim, expectedOffset int64,
-	part durablePart, mimeType string, sessionTTL time.Duration) (s3Session, error) {
+	part durablePart, mimeType string, sessionTTL time.Duration,
+) (s3Session, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
 		if !s.matches(claim) || !s.busy(now) || s.Status != StatusActive || s.Offset != expectedOffset {
 			return ErrFenceLost

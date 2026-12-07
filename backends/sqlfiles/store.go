@@ -22,11 +22,13 @@ type Store struct {
 	tables  tablenames.Names
 }
 
-type transactionKey struct{}
-type activeTransaction struct {
-	store *Store
-	tx    *sql.Tx
-}
+type (
+	transactionKey    struct{}
+	activeTransaction struct {
+		store *Store
+		tx    *sql.Tx
+	}
+)
 
 var (
 	errTransactionRequired                              = errors.New("sqlfiles: write lock requires the active store transaction")
