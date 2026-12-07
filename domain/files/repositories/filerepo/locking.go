@@ -2,6 +2,8 @@ package filerepo
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/Masterminds/squirrel"
@@ -22,8 +24,8 @@ func (r *Repo) GetByIDForUpdate(ctx context.Context, id int64) (model.File, erro
 	query := querybuilder.BuilderDollar().Select(columns...).From(r.tables.SQL(tableName)).
 		Where(squirrel.Eq{columnID: id, columnDeletedAt: nil}).Limit(1).Suffix("FOR UPDATE")
 	var file model.File
-	if err := r.pgsql.DB().ScanOnex(ctx, op, &file, query); err != nil {
-		if pgxscan.NotFound(err) {
+	if err := r.scanOne(ctx, op, &file, query, true); err != nil {
+		if pgxscan.NotFound(err) || errors.Is(err, sql.ErrNoRows) {
 			return model.File{}, nil
 		}
 		return model.File{}, fmt.Errorf("%s: %w", op, pgsql.ErrorTransform(err))

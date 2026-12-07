@@ -139,3 +139,13 @@ questions. It selects an available documentation tool, resolves the version and
 owns query limits and fallback. Reuse applicable docs already fetched in this
 task. Ordinary refactors, scripts, business logic and reviews need no lookup
 unless an external API contract is the unresolved question.
+
+## Host-owned file transactions
+
+- Host integration must preserve original file metadata and job atomicity,
+  existing table layouts, and locking/replay semantics for all three databases.
+- The native host path uses its active writer including for ambient reads and
+  never starts a pool on behalf of the application. Keep existing standalone
+  runtime and TUS S3 fencing unchanged.
+- Host transaction integration uses local TUS staging. An optional external
+  storage adapter may put final files on a framework's configured disk.

@@ -58,7 +58,7 @@ left join files f on f.id = requested.id
 left join jobs j on j.id = l.job_id
 left join jobs_failed d on d.job_id = l.job_id
 order by l.created_at desc, l.job_id desc`
-	rows, err := r.pgsql.DB().Query(ctx, "filerepo.GetFileJobs", r.tables.SQL(query), fileID, string(operation))
+	rows, err := r.query(ctx, "filerepo.GetFileJobs", r.tables.SQL(query), fileID, string(operation))
 	if err != nil {
 		return model.FileJobSnapshot{}, err
 	}
