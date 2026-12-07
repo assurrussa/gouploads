@@ -118,6 +118,8 @@ func NewSQLTusStore(cfg StorageConfig, dialect string, pool *sql.DB, tx SQLSessi
 // NewSQLTusStoreWithTables uses explicitly named MySQL or SQLite tables.
 // The transaction runner, upload persistence and migrations must all use these same names.
 // NewSQLTusStore retains the default names.
-func NewSQLTusStoreWithTables(cfg StorageConfig, dialect string, pool *sql.DB, tx SQLSessionTransactions, sessions, finalizations string) (TusStore, error) {
+func NewSQLTusStoreWithTables(
+	cfg StorageConfig, dialect string, pool *sql.DB, tx SQLSessionTransactions, sessions, finalizations string,
+) (TusStore, error) {
 	return tusupload.BuildDurableStoreWithSQLTables(cfg, dialect, pool, tx, sessions, finalizations)
 }

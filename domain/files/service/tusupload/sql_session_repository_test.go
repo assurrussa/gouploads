@@ -1,3 +1,4 @@
+//nolint:testpackage // Lifecycle tests exercise private session payload and lease fencing.
 package tusupload
 
 import (
@@ -21,7 +22,7 @@ func (t sqlSessionTestTx) RunInTx(ctx context.Context, f func(context.Context) e
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err := f(context.WithValue(ctx, sqlSessionTestTxKey{}, tx)); err != nil {
 		return err
 	}

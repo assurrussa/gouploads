@@ -161,7 +161,8 @@ func (r *Repo) Update(ctx context.Context, id int64, file model.File) error {
 	}
 	values := mutableFileValues(file)
 	values[columnUpdatedAt] = time.Now()
-	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).SetMap(values).Where(squirrel.Eq{columnID: id, columnDeletedAt: nil})
+	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
+		SetMap(values).Where(squirrel.Eq{columnID: id, columnDeletedAt: nil})
 	tag, err := r.pgsql.DB().Execx(ctx, "filerepo.Update", query)
 	if err != nil {
 		return fmt.Errorf("update file: %w", pgsql.ErrorTransform(err))
@@ -194,7 +195,8 @@ func (r *Repo) DeleteByID(ctx context.Context, id int64) error {
 	if id <= 0 {
 		return errors.New("filerepo.DeleteByID: invalid id")
 	}
-	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).Set(columnDeletedAt, time.Now()).Set(columnUpdatedAt, time.Now()).
+	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
+		Set(columnDeletedAt, time.Now()).Set(columnUpdatedAt, time.Now()).
 		Where(squirrel.Eq{columnID: id, columnDeletedAt: nil})
 	if _, err := r.pgsql.DB().Execx(ctx, "filerepo.DeleteByID", query); err != nil {
 		return fmt.Errorf("delete file: %w", pgsql.ErrorTransform(err))
@@ -246,7 +248,8 @@ func (r *Repo) ClearPrimary(ctx context.Context, objectType string, objectID int
 				return err
 			}
 		}
-		query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).Set(columnIsPrimary, false).Set(columnUpdatedAt, time.Now()).
+		query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
+			Set(columnIsPrimary, false).Set(columnUpdatedAt, time.Now()).
 			Where(squirrel.Eq{columnObjectType: objectType, columnObjectID: objectID, columnIsPrimary: true, columnDeletedAt: nil})
 		if excludeID > 0 {
 			query = query.Where(squirrel.NotEq{columnID: excludeID})
@@ -268,7 +271,8 @@ func (r *Repo) SetPrimary(ctx context.Context, id int64, objectType string, obje
 		if err := r.checkPrimaryBinding(ctx, id, objectType, objectID); err != nil {
 			return err
 		}
-		query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).Set(columnIsPrimary, true).Set(columnUpdatedAt, time.Now()).
+		query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
+			Set(columnIsPrimary, true).Set(columnUpdatedAt, time.Now()).
 			Where(squirrel.Eq{columnID: id, columnObjectType: objectType, columnObjectID: objectID, columnDeletedAt: nil})
 		tag, err := r.pgsql.DB().Execx(ctx, "filerepo.SetPrimary", query)
 		if err != nil {

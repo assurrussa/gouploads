@@ -15,13 +15,19 @@ type PostgresNames struct {
 }
 
 var (
-	defaults = PostgresNames{"files", "upload_sessions", "upload_finalizations", "file_deletions", "file_job_associations", "jobs", "jobs_failed"}
-	pgToken  = regexp.MustCompile(`\b(files|upload_sessions|upload_finalizations|file_deletions|file_job_associations|jobs|jobs_failed)\b`)
+	defaults = PostgresNames{
+		"files", "upload_sessions", "upload_finalizations", "file_deletions", "file_job_associations", "jobs", "jobs_failed",
+	}
+	pgToken = regexp.MustCompile(`\b(files|upload_sessions|` +
+		`upload_finalizations|file_deletions|file_job_associations|jobs|jobs_failed)\b`)
 )
 
 func PrefixPostgres(prefix string, n PostgresNames) (PostgresNames, error) {
 	current := []*string{&n.Files, &n.Sessions, &n.Finalizations, &n.Deletions, &n.JobAssociations, &n.Jobs, &n.FailedJobs}
-	names := []string{defaults.Files, defaults.Sessions, defaults.Finalizations, defaults.Deletions, defaults.JobAssociations, defaults.Jobs, defaults.FailedJobs}
+	names := []string{
+		defaults.Files, defaults.Sessions, defaults.Finalizations, defaults.Deletions,
+		defaults.JobAssociations, defaults.Jobs, defaults.FailedJobs,
+	}
 	for i, value := range current {
 		if *value == "" {
 			*value = prefix + names[i]
@@ -31,9 +37,16 @@ func PrefixPostgres(prefix string, n PostgresNames) (PostgresNames, error) {
 }
 
 func ResolvePostgres(names PostgresNames) (PostgresNames, error) {
-	current := []*string{&names.Files, &names.Sessions, &names.Finalizations, &names.Deletions, &names.JobAssociations, &names.Jobs, &names.FailedJobs}
-	historical := []string{defaults.Files, defaults.Sessions, defaults.Finalizations, defaults.Deletions, defaults.JobAssociations, defaults.Jobs, defaults.FailedJobs}
-	seen := map[string]bool{"c": true, "links": true, "evidence": true, "requested": true, "f": true, "d": true, "j": true, "l": true, "t": true}
+	current := []*string{
+		&names.Files, &names.Sessions, &names.Finalizations, &names.Deletions, &names.JobAssociations, &names.Jobs, &names.FailedJobs,
+	}
+	historical := []string{
+		defaults.Files, defaults.Sessions, defaults.Finalizations, defaults.Deletions,
+		defaults.JobAssociations, defaults.Jobs, defaults.FailedJobs,
+	}
+	seen := map[string]bool{
+		"c": true, "links": true, "evidence": true, "requested": true, "f": true, "d": true, "j": true, "l": true, "t": true,
+	}
 	for i, name := range current {
 		if *name == "" {
 			*name = historical[i]

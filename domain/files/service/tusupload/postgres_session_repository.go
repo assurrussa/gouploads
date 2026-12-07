@@ -42,7 +42,9 @@ func newPostgresSessionRepository(db pgsql.Client) (*postgresSessionRepository, 
 	return newPostgresSessionRepositoryWithTables(db, uploadtables.PostgresNames{})
 }
 
-func newPostgresSessionRepositoryWithTables(db pgsql.Client, names uploadtables.PostgresNames) (*postgresSessionRepository, error) {
+func newPostgresSessionRepositoryWithTables(
+	db pgsql.Client, names uploadtables.PostgresNames,
+) (*postgresSessionRepository, error) {
 	if db == nil {
 		return nil, errors.New("tus postgres repository: database is required")
 	}

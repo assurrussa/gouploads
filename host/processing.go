@@ -87,7 +87,9 @@ func PostgresTablesWithPrefix(prefix string, overrides PostgresTableNames) (Post
 
 // NewOriginalRuntimeWithPostgresTables configures a distinct PostgreSQL layout.
 // Migrate the chosen names explicitly and configure Outbox consistently.
-func NewOriginalRuntimeWithPostgresTables(cfg StorageConfig, deps OriginalRuntimeDeps, names PostgresTableNames) (*OriginalRuntime, error) {
+func NewOriginalRuntimeWithPostgresTables(
+	cfg StorageConfig, deps OriginalRuntimeDeps, names PostgresTableNames,
+) (*OriginalRuntime, error) {
 	cfg, err := normalizeOriginalProcessing(cfg)
 	if err != nil {
 		return nil, err
@@ -128,12 +130,16 @@ func normalizeOriginalProcessing(cfg StorageConfig) (StorageConfig, error) {
 		return StorageConfig{}, err
 	}
 	if normalized.ProcessingMode != ProcessingOriginalOnly {
-		return StorageConfig{}, errors.New("NewOriginalRuntime requires original_only; use explicit media pipeline wiring for media_resizer")
+		return StorageConfig{}, errors.New(
+			"NewOriginalRuntime requires original_only; use explicit media pipeline wiring for media_resizer",
+		)
 	}
 	return normalized, nil
 }
 
-func buildOriginalRuntime(cfg StorageConfig, deps OriginalPersistence, buildTus func(StorageConfig) (TusStore, error)) (*PersistentOriginalRuntime, error) {
+func buildOriginalRuntime(
+	cfg StorageConfig, deps OriginalPersistence, buildTus func(StorageConfig) (TusStore, error),
+) (*PersistentOriginalRuntime, error) {
 	var err error
 	if nilRuntimeDependency(deps.Files) || nilRuntimeDependency(deps.Transaction) || nilRuntimeDependency(deps.Outbox) {
 		return nil, errors.New("original runtime requires file persistence, transaction manager and outbox")

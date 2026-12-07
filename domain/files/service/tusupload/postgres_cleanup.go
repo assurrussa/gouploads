@@ -14,7 +14,8 @@ set expires_at = greatest(expires_at, clock_timestamp() + ($2 * interval '1 mill
     updated_at = clock_timestamp()
 where id = $1::uuid and status = 'ready'
 returning ` + sessionColumns
-	result, err := scanSession(r.db.DB().QueryRow(ctx, "tus_session_touch_ready", r.tables.SQL(query), id, durationMilliseconds(ttl)))
+	result, err := scanSession(r.db.DB().QueryRow(ctx, "tus_session_touch_ready", r.tables.SQL(query),
+		id, durationMilliseconds(ttl)))
 	if errors.Is(err, ErrNotFound) {
 		return s3Session{}, ErrUploadBusy
 	}

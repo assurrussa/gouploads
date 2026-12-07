@@ -109,7 +109,8 @@ func (r *Repo) GetDeletionPlanForUpdate(ctx context.Context, id int64) (model.De
 	var body []byte
 	var completed bool
 	err := r.pgsql.DB().QueryRow(ctx, "filerepo.GetDeletionPlan",
-		r.tables.SQL("select payload, completed_at is not null from file_deletions where file_id = $1 for update"), id).Scan(&body, &completed)
+		r.tables.SQL("select payload, completed_at is not null from file_deletions where file_id = $1 for update"), id).
+		Scan(&body, &completed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DeletionPlan{}, false, nil
 	}
