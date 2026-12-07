@@ -178,7 +178,7 @@ func MigratePostgresTables(ctx context.Context, pool *sql.DB, names PostgresTabl
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, pool, migrations, goose.WithTableName(ledger))
+	provider, err := goose.NewProvider(goose.DialectPostgres, pool, migrations, goose.WithTableName(ledger), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return err
 	}

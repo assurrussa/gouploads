@@ -4,6 +4,7 @@ package host_test
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
 
 	"github.com/assurrussa/gouploads/host"
@@ -60,4 +62,22 @@ func TestPostgresConfiguredMigrationsDoNotBlendLayouts(t *testing.T) {
 	var marker string
 	require.NoError(t, pool.QueryRowContext(ctx, "select marker from jobs").Scan(&marker))
 	require.Equal(t, "host", marker)
+
+	const hostVersion = 20261207171000
+	var hostCalls int
+	goose.AddNamedMigrationContext("20261207171000_host_only.go", func(context.Context, *sql.Tx) error {
+		hostCalls++
+		return nil
+	}, nil)
+	defer goose.ResetGlobalMigrations()
+	require.NoError(t, host.MigratePostgresTables(ctx, pool, tables, "media_versions"))
+	require.Zero(t, hostCalls, "host callback must not run in GoUploads provider")
+	var count int
+	require.NoError(t, pool.QueryRowContext(ctx, "select count(*) from media_versions where version_id=$1", hostVersion).Scan(&count))
+	require.Zero(t, count, "GoUploads must not track the host version")
+	provider, err := goose.NewProvider(goose.DialectPostgres, pool, nil, goose.WithTableName("host_only_versions"))
+	require.NoError(t, err)
+	_, err = provider.Up(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, hostCalls)
 }

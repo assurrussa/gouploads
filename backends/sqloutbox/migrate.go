@@ -48,7 +48,7 @@ func MigrateWithTables(ctx context.Context, driver string, pool *sql.DB, names t
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(dialect, pool, names.MigrationFS(files, driver), goose.WithTableName(names.OutboxMigrations))
+	provider, err := goose.NewProvider(dialect, pool, names.MigrationFS(files, driver), goose.WithTableName(names.OutboxMigrations), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return err
 	}

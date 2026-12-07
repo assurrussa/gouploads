@@ -25,7 +25,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if s.dialect == SQLite {
 		dialect = goose.DialectSQLite3
 	}
-	p, err := goose.NewProvider(dialect, s.pool, s.tables.MigrationFS(scripts, s.dialect), goose.WithTableName(s.tables.FileMigrations))
+	p, err := goose.NewProvider(dialect, s.pool, s.tables.MigrationFS(scripts, s.dialect), goose.WithTableName(s.tables.FileMigrations), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return err
 	}

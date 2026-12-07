@@ -59,7 +59,9 @@ shared database ensure no configured name, especially `jobs`, belongs to
 Laravel or another queue system. Use portable SQL identifiers and ordinary
 (non-reserved) names for migration ledgers. Set a distinct migration ledger for
 each independent layout. The migration ledger is bound to that layout, so
-changing names under a previously used ledger is rejected. Configuration does not rename tables or migrate
+changing names under a previously used ledger is rejected. If you override a
+table without changing the prefix, also set `FileMigrations` for a file/TUS
+table or `OutboxMigrations` for an Outbox table. Configuration does not rename tables or migrate
 existing data between layouts; plan such a move separately.
 
 ### PostgreSQL
