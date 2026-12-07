@@ -2,7 +2,6 @@ package filerepo
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 
 	pg "github.com/assurrussa/outbox/backends/pgsql/storage"
@@ -12,16 +11,7 @@ import (
 	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
-type rows interface {
-	Scan(...any) error
-	Next() bool
-	Close()
-	Err() error
-}
-type scanRow interface{ Scan(...any) error }
-type sqlRows struct{ *sql.Rows }
-
-func (s sqlRows) Close() { _ = s.Rows.Close() }
+type scanRow interface{ Scan(dest ...any) error }
 
 type hostDatabase struct {
 	reader uploadsql.SQLReader
@@ -30,7 +20,9 @@ type hostDatabase struct {
 type hostTransactionKey struct{ owner *hostDatabase }
 
 // NewWithHostDatabase reuses the PostgreSQL file schema and queries.
-func NewWithHostDatabase(reader uploadsql.SQLReader, runner uploadsql.SQLTransaction, names uploadtables.PostgresNames) (*Repo, error) {
+func NewWithHostDatabase(
+	reader uploadsql.SQLReader, runner uploadsql.SQLTransaction, names uploadtables.PostgresNames,
+) (*Repo, error) {
 	if reader == nil || runner == nil {
 		return nil, errors.New("PostgreSQL files require host database and transaction")
 	}
@@ -56,6 +48,7 @@ func (r *Repo) transaction(ctx context.Context, f func(context.Context) error) e
 		return f(context.WithValue(ctx, key, exec))
 	})
 }
+
 func (r *Repo) read(ctx context.Context) (uploadsql.SQLExecutor, error) {
 	if exec, ok := ctx.Value(hostTransactionKey{r.external}).(uploadsql.SQLExecutor); ok {
 		return exec, nil
@@ -66,6 +59,7 @@ func (r *Repo) read(ctx context.Context) (uploadsql.SQLExecutor, error) {
 	}
 	return exec, err
 }
+
 func (r *Repo) write(ctx context.Context) (uploadsql.SQLExecutor, error) {
 	if exec, ok := ctx.Value(hostTransactionKey{r.external}).(uploadsql.SQLExecutor); ok {
 		return exec, nil
@@ -99,20 +93,37 @@ func (r *Repo) lockedRow(ctx context.Context, op, query string, args ...any) sca
 	return exec.QueryRowContext(ctx, query, args...)
 }
 
-func (r *Repo) query(ctx context.Context, op, query string, args ...any) (rows, error) {
+func (r *Repo) visitRows(ctx context.Context, visit func(scanRow) error, op, query string, args ...any) error {
 	if r.external == nil {
-		return r.pgsql.DB().Query(ctx, op, query, args...)
+		rows, err := r.pgsql.DB().Query(ctx, op, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := visit(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
 	}
 	exec, err := r.read(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	v, err := exec.QueryContext(ctx, query, args...)
+	rows, err := exec.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return sqlRows{v}, nil
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		if err := visit(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
+
 func (r *Repo) exec(ctx context.Context, op, query string, args ...any) (int64, error) {
 	if r.external == nil {
 		tag, err := r.pgsql.DB().Exec(ctx, op, query, args...)
@@ -128,6 +139,7 @@ func (r *Repo) exec(ctx context.Context, op, query string, args ...any) (int64, 
 	}
 	return result.RowsAffected()
 }
+
 func (r *Repo) execx(ctx context.Context, op string, q pg.Sqlizer) (int64, error) {
 	if r.external == nil {
 		tag, err := r.pgsql.DB().Execx(ctx, op, q)
@@ -139,6 +151,7 @@ func (r *Repo) execx(ctx context.Context, op string, q pg.Sqlizer) (int64, error
 	}
 	return r.exec(ctx, op, query, args...)
 }
+
 func (r *Repo) scanOne(ctx context.Context, op string, dest any, q pg.Sqlizer, lock bool) error {
 	if r.external == nil {
 		return r.pgsql.DB().ScanOnex(ctx, op, dest, q)
@@ -163,6 +176,7 @@ func (r *Repo) scanOne(ctx context.Context, op string, dest any, q pg.Sqlizer, l
 	}
 	return sqlscan.Get(ctx, exec, dest, query, args...)
 }
+
 func (r *Repo) scanAll(ctx context.Context, op string, dest any, q pg.Sqlizer) error {
 	if r.external == nil {
 		return r.pgsql.DB().ScanAllx(ctx, op, dest, q)
@@ -177,6 +191,7 @@ func (r *Repo) scanAll(ctx context.Context, op string, dest any, q pg.Sqlizer) e
 	}
 	return sqlscan.Select(ctx, exec, dest, query, args...)
 }
+
 func (r *Repo) getInserted(ctx context.Context, op string, dest any, q pg.Sqlizer) error {
 	if r.external == nil {
 		return r.pgsql.DB().Getx(ctx, op, dest, q)

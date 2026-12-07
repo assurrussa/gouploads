@@ -19,7 +19,9 @@ type SQLTransaction = uploadsql.SQLTransaction
 // NewPostgresWithHostTransaction prepares the existing PostgreSQL file
 // repository on the application's connection. The application supplies its
 // actual transaction runner/producer and starts its worker explicitly.
-func NewPostgresWithHostTransaction(cfg StorageConfig, reader SQLReader, runner SQLTransaction, tables PostgresTableNames, deps OriginalPersistence) (*PersistentOriginalRuntime, error) {
+func NewPostgresWithHostTransaction(
+	cfg StorageConfig, reader SQLReader, runner SQLTransaction, tables PostgresTableNames, deps OriginalPersistence,
+) (*PersistentOriginalRuntime, error) {
 	if cfg.Driver == StorageDriverS3 || deps.TusStore != nil {
 		return nil, errors.New("external PostgreSQL transactions require local TUS staging")
 	}
