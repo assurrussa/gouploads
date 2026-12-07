@@ -5,6 +5,7 @@ package sqluploads
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
@@ -114,4 +115,36 @@ func New(opts Options) (*Runtime, error) {
 		return nil, err
 	}
 	return &Runtime{PersistentOriginalRuntime: r, Worker: jobs.Worker}, nil
+}
+
+// NewWithHostTransaction reuses the versioned file repository and associates
+// the host's transaction with its Outbox producer. This mode is for local TUS
+// staging; the existing SQL S3 session store requires a raw transaction.
+func NewWithHostTransaction(opts Options, reader host.SQLReader, runner host.SQLTransaction, producer host.UploadOutbox) (*Runtime, error) {
+	if opts.Storage.Driver == host.StorageDriverS3 {
+		return nil, errors.New("external SQL transactions require local TUS staging")
+	}
+	names, err := tablenames.Resolve(opts.Tables)
+	if err != nil {
+		return nil, err
+	}
+	files, err := sqlfiles.NewExternal(opts.Dialect, opts.Pool, names, reader, runner)
+	if err != nil {
+		return nil, err
+	}
+	queue, err := sqloutbox.NewWithTables(opts.Dialect, opts.Pool, names)
+	if err != nil {
+		return nil, err
+	}
+	r, err := host.NewOriginalRuntimeWithPersistence(opts.Storage, host.OriginalPersistence{
+		Files: files, Transaction: files, Outbox: producer, Logger: opts.Logger,
+		Events: opts.Events, Storage: opts.LocalStorage, ContentScanner: opts.ContentScanner,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := queue.Worker.RegisterJobs(r.Jobs...); err != nil {
+		return nil, err
+	}
+	return &Runtime{PersistentOriginalRuntime: r, Worker: queue.Worker}, nil
 }
