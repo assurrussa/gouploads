@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/assurrussa/gouploads/internal/identity"
+	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
 // SQLSessionTransactions supplies the same write transaction used for upload
@@ -22,10 +23,12 @@ type SQLSessionTransactions interface {
 // SQLSessionRepository persists the S3 store's session state on MySQL or SQLite.
 // Control fields are independent typed SQL columns; remaining state is JSON.
 type SQLSessionRepository struct {
-	pool        *sql.DB
-	tx          SQLSessionTransactions
-	lock        string
-	clockMicros string
+	pool          *sql.DB
+	tx            SQLSessionTransactions
+	lock          string
+	clockMicros   string
+	sessions      string
+	finalizations string
 }
 
 const sqlSessionColumns = "id, finalization_key, status, revision, expires_at, object_path, multipart_upload_id, lease_owner, lease_until, payload"
@@ -34,12 +37,26 @@ var _ sessionRepository = (*SQLSessionRepository)(nil)
 
 // NewSQLSessionRepository does not run migrations or take ownership of pool.
 func NewSQLSessionRepository(dialect string, pool *sql.DB, tx SQLSessionTransactions) (*SQLSessionRepository, error) {
+	return newNamedSQLSessionRepository(dialect, pool, tx, "gouploads_tus_sessions", "gouploads_finalizations")
+}
+
+func newNamedSQLSessionRepository(dialect string, pool *sql.DB, tx SQLSessionTransactions, sessions, finalizations string) (*SQLSessionRepository, error) {
 	if pool == nil || tx == nil {
 		return nil, errors.New("tus SQL session repository requires a pool and transaction runner")
 	}
-	r := &SQLSessionRepository{pool: pool, tx: tx}
+	for _, name := range []string{sessions, finalizations} {
+		if err := uploadtables.Validate(name); err != nil {
+			return nil, err
+		}
+	}
+	if sessions == finalizations {
+		return nil, errors.New("tus sessions and upload finalizations require different tables")
+	}
+	r := &SQLSessionRepository{pool: pool, tx: tx, sessions: `"` + sessions + `"`, finalizations: `"` + finalizations + `"`}
 	switch dialect {
 	case "mysql":
+		r.sessions = "`" + sessions + "`"
+		r.finalizations = "`" + finalizations + "`"
 		r.lock = " FOR UPDATE"
 		r.clockMicros = "CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6))*1000000 AS SIGNED)"
 	case "sqlite":
@@ -114,14 +131,14 @@ func (r *SQLSessionRepository) Create(ctx context.Context, session s3Session) er
 	if err != nil {
 		return err
 	}
-	_, err = r.pool.ExecContext(ctx, "INSERT INTO gouploads_tus_sessions ("+sqlSessionColumns+") VALUES(?,?,?,?,?,?,?,?,?,?)",
+	_, err = r.pool.ExecContext(ctx, "INSERT INTO "+r.sessions+" ("+sqlSessionColumns+") VALUES(?,?,?,?,?,?,?,?,?,?)",
 		session.ID, session.FinalizationKey, session.Status, session.Revision, session.ExpiresAt.UnixMicro(),
 		session.Path, session.UploadID, nil, nil, string(payload))
 	return err
 }
 
 func (r *SQLSessionRepository) Get(ctx context.Context, id string) (s3Session, error) {
-	s, err := scanSQLSession(r.pool.QueryRowContext(ctx, "SELECT "+sqlSessionColumns+" FROM gouploads_tus_sessions WHERE id=?", id))
+	s, err := scanSQLSession(r.pool.QueryRowContext(ctx, "SELECT "+sqlSessionColumns+" FROM "+r.sessions+" WHERE id=?", id))
 	return s.s3Session, err
 }
 
@@ -132,7 +149,7 @@ func (r *SQLSessionRepository) write(ctx context.Context, id string, apply func(
 		if err != nil {
 			return err
 		}
-		current, err = scanSQLSession(tx.QueryRowContext(ctx, "SELECT "+sqlSessionColumns+" FROM gouploads_tus_sessions WHERE id=?"+r.lock, id))
+		current, err = scanSQLSession(tx.QueryRowContext(ctx, "SELECT "+sqlSessionColumns+" FROM "+r.sessions+" WHERE id=?"+r.lock, id))
 		if err != nil {
 			return err
 		}
@@ -146,12 +163,12 @@ func (r *SQLSessionRepository) write(ctx context.Context, id string, apply func(
 	return current.s3Session, err
 }
 
-func saveSQLSession(ctx context.Context, tx *sql.Tx, current *sqlSessionRow) error {
+func (r *SQLSessionRepository) saveSQLSession(ctx context.Context, tx *sql.Tx, current *sqlSessionRow) error {
 	payload, err := encodeSQLSession(current.s3Session)
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE gouploads_tus_sessions SET status=?, revision=?, expires_at=?, lease_owner=?, lease_until=?, payload=? WHERE id=?",
+	_, err = tx.ExecContext(ctx, "UPDATE "+r.sessions+" SET status=?, revision=?, expires_at=?, lease_owner=?, lease_until=?, payload=? WHERE id=?",
 		current.Status, current.Revision, current.ExpiresAt.UnixMicro(), current.owner, current.until, string(payload), current.ID)
 	return err
 }
@@ -202,7 +219,7 @@ func (r *SQLSessionRepository) ClaimAppend(ctx context.Context, id string, expec
 		}
 		s.take(owner, now, leaseTTL)
 		s.touch(now, sessionTTL)
-		return saveSQLSession(ctx, tx, s)
+		return r.saveSQLSession(ctx, tx, s)
 	})
 	if err != nil {
 		if errors.Is(err, ErrUploadFinalized) {
@@ -226,7 +243,7 @@ func (r *SQLSessionRepository) CommitPart(ctx context.Context, id string, claim 
 		}
 		s.release(now)
 		s.touch(now, sessionTTL)
-		return saveSQLSession(ctx, tx, s)
+		return r.saveSQLSession(ctx, tx, s)
 	})
 	if err != nil {
 		return s3Session{}, err
@@ -249,7 +266,7 @@ func (r *SQLSessionRepository) ClaimFinalize(ctx context.Context, id, owner stri
 		s.Status = StatusFinalizing
 		s.take(owner, now, leaseTTL)
 		s.touch(now, sessionTTL)
-		return saveSQLSession(ctx, tx, s)
+		return r.saveSQLSession(ctx, tx, s)
 	})
 	if err != nil {
 		return s, sessionClaim{}, err
@@ -264,7 +281,7 @@ func (r *SQLSessionRepository) CommitFinalize(ctx context.Context, id string, cl
 		}
 		s.Status = StatusReady
 		s.release(now)
-		return saveSQLSession(ctx, tx, s)
+		return r.saveSQLSession(ctx, tx, s)
 	})
 	if errors.Is(err, ErrNotFound) {
 		return s3Session{}, ErrFenceLost
@@ -281,7 +298,7 @@ func (r *SQLSessionRepository) Release(ctx context.Context, id string, claim ses
 			return nil
 		}
 		s.release(now)
-		return saveSQLSession(ctx, tx, s)
+		return r.saveSQLSession(ctx, tx, s)
 	})
 	if errors.Is(err, ErrNotFound) {
 		return nil
@@ -290,7 +307,7 @@ func (r *SQLSessionRepository) Release(ctx context.Context, id string, claim ses
 }
 
 func (r *SQLSessionRepository) Delete(ctx context.Context, id string) error {
-	tag, err := r.pool.ExecContext(ctx, "DELETE FROM gouploads_tus_sessions WHERE id=?", id)
+	tag, err := r.pool.ExecContext(ctx, "DELETE FROM "+r.sessions+" WHERE id=?", id)
 	if err != nil {
 		return err
 	}
@@ -305,7 +322,7 @@ func (r *SQLSessionRepository) ListExpired(ctx context.Context, before time.Time
 	if limit <= 0 {
 		return []string{}, nil
 	}
-	rows, err := r.pool.QueryContext(ctx, "SELECT id FROM gouploads_tus_sessions WHERE expires_at<? AND (lease_until IS NULL OR lease_until<="+r.clockMicros+") ORDER BY expires_at,id LIMIT ?", before.UnixMicro(), limit)
+	rows, err := r.pool.QueryContext(ctx, "SELECT id FROM "+r.sessions+" WHERE expires_at<? AND (lease_until IS NULL OR lease_until<="+r.clockMicros+") ORDER BY expires_at,id LIMIT ?", before.UnixMicro(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +340,7 @@ func (r *SQLSessionRepository) ListExpired(ctx context.Context, before time.Time
 
 func (r *SQLSessionRepository) HasMultipart(ctx context.Context, path, uploadID string) (bool, error) {
 	var exists bool
-	err := r.pool.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM gouploads_tus_sessions WHERE object_path=? AND multipart_upload_id=? AND status<>'ready')", path, uploadID).Scan(&exists)
+	err := r.pool.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+r.sessions+" WHERE object_path=? AND multipart_upload_id=? AND status<>'ready')", path, uploadID).Scan(&exists)
 	return exists, err
 }
 
@@ -333,7 +350,7 @@ func (r *SQLSessionRepository) TouchReady(ctx context.Context, id string, ttl ti
 			return ErrUploadBusy
 		}
 		s.touch(now, ttl)
-		return saveSQLSession(ctx, tx, s)
+		return r.saveSQLSession(ctx, tx, s)
 	})
 	if errors.Is(err, ErrNotFound) {
 		return s3Session{}, ErrUploadBusy
@@ -353,13 +370,13 @@ func (r *SQLSessionRepository) ClaimCleanup(ctx context.Context, id string, befo
 		// Handoff must also lock this session row. Do not lock the handoff
 		// row: a handoff waiting for this session may already have claimed it.
 		var keep bool
-		err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM gouploads_finalizations WHERE finalization_key=? AND file_id IS NOT NULL)", s.FinalizationKey).Scan(&keep)
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+r.finalizations+" WHERE finalization_key=? AND file_id IS NOT NULL)", s.FinalizationKey).Scan(&keep)
 		if err != nil {
 			return err
 		}
 		s.Status = StatusCleaning
 		s.take(owner, now, ttl)
-		if err := saveSQLSession(ctx, tx, s); err != nil {
+		if err := r.saveSQLSession(ctx, tx, s); err != nil {
 			return err
 		}
 		result = cleanupClaim{Session: s.s3Session, Claim: sessionClaim{Owner: owner, Fence: s.Revision}, KeepObject: keep}
@@ -376,7 +393,7 @@ func (r *SQLSessionRepository) DeleteClaimed(ctx context.Context, id string, cla
 		if !s.matches(claim) || !s.busy(now) || s.Status != StatusCleaning {
 			return ErrFenceLost
 		}
-		_, err := tx.ExecContext(ctx, "DELETE FROM gouploads_tus_sessions WHERE id=?", id)
+		_, err := tx.ExecContext(ctx, "DELETE FROM "+r.sessions+" WHERE id=?", id)
 		return err
 	})
 	if errors.Is(err, ErrNotFound) {
