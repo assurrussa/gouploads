@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/assurrussa/gouploads/internal/uploadtables"
 	pgsql "github.com/assurrussa/outbox/backends/pgsql/storage"
 	"github.com/jackc/pgx/v5"
 )
@@ -32,15 +33,24 @@ created_at,
 updated_at`
 
 type postgresSessionRepository struct {
-	db pgsql.Client
+	db     pgsql.Client
+	tables uploadtables.PostgresNames
 }
 
 func newPostgresSessionRepository(db pgsql.Client) (*postgresSessionRepository, error) {
+	return newPostgresSessionRepositoryWithTables(db, uploadtables.PostgresNames{})
+}
+
+func newPostgresSessionRepositoryWithTables(db pgsql.Client, names uploadtables.PostgresNames) (*postgresSessionRepository, error) {
 	if db == nil {
 		return nil, errors.New("tus postgres repository: database is required")
 	}
 
-	return &postgresSessionRepository{db: db}, nil
+	resolved, err := uploadtables.ResolvePostgres(names)
+	if err != nil {
+		return nil, err
+	}
+	return &postgresSessionRepository{db: db, tables: resolved}, nil
 }
 
 func (r *postgresSessionRepository) Create(ctx context.Context, session s3Session) error {
@@ -66,7 +76,7 @@ insert into upload_sessions (
 	_, err = r.db.DB().Exec(
 		ctx,
 		"tus_session_create",
-		query,
+		r.tables.SQL(query),
 		session.ID,
 		session.UploadLength,
 		session.Offset,
@@ -95,7 +105,7 @@ insert into upload_sessions (
 
 func (r *postgresSessionRepository) Get(ctx context.Context, id string) (s3Session, error) {
 	query := "select " + sessionColumns + " from upload_sessions where id = $1::uuid"
-	return scanSession(r.db.DB().QueryRow(ctx, "tus_session_get", query, id))
+	return scanSession(r.db.DB().QueryRow(ctx, "tus_session_get", r.tables.SQL(query), id))
 }
 
 func (r *postgresSessionRepository) ClaimAppend(
@@ -122,7 +132,7 @@ returning ` + sessionColumns
 	session, err := scanSession(r.db.DB().QueryRow(
 		ctx,
 		"tus_session_claim_append",
-		query,
+		r.tables.SQL(query),
 		id,
 		expectedOffset,
 		owner,
@@ -190,7 +200,7 @@ returning ` + sessionColumns
 	updated, err := scanSession(r.db.DB().QueryRow(
 		ctx,
 		"tus_session_commit_part",
-		query,
+		r.tables.SQL(query),
 		id,
 		expectedOffset,
 		claim.Owner,
@@ -230,7 +240,7 @@ returning ` + sessionColumns
 	session, err := scanSession(r.db.DB().QueryRow(
 		ctx,
 		"tus_session_claim_finalize",
-		query,
+		r.tables.SQL(query),
 		id,
 		owner,
 		durationMilliseconds(leaseTTL),
@@ -280,7 +290,7 @@ returning ` + sessionColumns
 	session, err := scanSession(r.db.DB().QueryRow(
 		ctx,
 		"tus_session_commit_finalize",
-		query,
+		r.tables.SQL(query),
 		id,
 		claim.Owner,
 		claim.Fence,
@@ -299,7 +309,7 @@ set lease_owner = null,
     revision = revision + 1,
     updated_at = clock_timestamp()
 where id = $1::uuid and lease_owner = $2::uuid and revision = $3`
-	_, err := r.db.DB().Exec(ctx, "tus_session_release", query, id, claim.Owner, claim.Fence)
+	_, err := r.db.DB().Exec(ctx, "tus_session_release", r.tables.SQL(query), id, claim.Owner, claim.Fence)
 	if err != nil {
 		return fmt.Errorf("release tus session: %w", err)
 	}
@@ -310,7 +320,7 @@ func (r *postgresSessionRepository) Delete(ctx context.Context, id string) error
 	tag, err := r.db.DB().Exec(
 		ctx,
 		"tus_session_delete",
-		"delete from upload_sessions where id = $1::uuid",
+		r.tables.SQL("delete from upload_sessions where id = $1::uuid"),
 		id,
 	)
 	if err != nil {
@@ -334,7 +344,7 @@ where expires_at < $1
   and (lease_until is null or lease_until <= clock_timestamp())
 order by expires_at, id
 limit $2`
-	rows, err := r.db.DB().Query(ctx, "tus_session_list_expired", query, before, limit)
+	rows, err := r.db.DB().Query(ctx, "tus_session_list_expired", r.tables.SQL(query), before, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list expired tus sessions: %w", err)
 	}
@@ -369,7 +379,7 @@ select exists(
 	if err := r.db.DB().QueryRow(
 		ctx,
 		"tus_session_has_multipart",
-		query,
+		r.tables.SQL(query),
 		objectPath,
 		uploadID,
 	).Scan(&exists); err != nil {

@@ -30,7 +30,7 @@ from (select $1::bigint as id) requested
 left join files f on f.id = requested.id
 left join file_deletions d on d.file_id = requested.id`
 	var snapshot model.FileLifecycleSnapshot
-	err := r.pgsql.DB().QueryRow(ctx, "filerepo.GetFileLifecycle", query, id).Scan(
+	err := r.pgsql.DB().QueryRow(ctx, "filerepo.GetFileLifecycle", r.tables.SQL(query), id).Scan(
 		&snapshot.FileExists, &snapshot.FileDeleted, &snapshot.UploadStatus,
 		&snapshot.HasPresets, &snapshot.FinalizationRecorded,
 		&snapshot.DeletionPlanned, &snapshot.DeletionCompleted,

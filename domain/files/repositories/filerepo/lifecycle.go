@@ -30,7 +30,7 @@ func (r *Repo) FinalizeUpload(
 	err = r.trxManager.RunInTx(ctx, func(ctx context.Context) error {
 		// The S3 cleanup claim takes the very same lock before claiming a session.
 		if _, err := r.pgsql.DB().Exec(ctx, "filerepo.LockFinalization",
-			"select pg_advisory_xact_lock(hashtextextended('gouploads:finalize:' || $1, 0))", key); err != nil {
+			"select pg_advisory_xact_lock(hashtextextended($1, 0))", r.tables.FinalizationLockKey(key)); err != nil {
 			return err
 		}
 		var found bool
@@ -51,7 +51,7 @@ func (r *Repo) FinalizeUpload(
 			return errors.New("finalization callback returned an empty file")
 		}
 		_, err = r.pgsql.DB().Exec(ctx, "filerepo.SaveFinalization",
-			"insert into upload_finalizations (finalization_key, binding_hash, file_id) values ($1::uuid, $2, $3)",
+			r.tables.SQL("insert into upload_finalizations (finalization_key, binding_hash, file_id) values ($1::uuid, $2, $3)"),
 			key, binding, result.ID,
 		)
 		return err
@@ -66,7 +66,7 @@ func (r *Repo) findFinalizedUpload(ctx context.Context, key, binding string) (mo
 	var fileID int64
 	var savedBinding string
 	err := r.pgsql.DB().QueryRow(ctx, "filerepo.FindFinalization",
-		"select file_id, binding_hash from upload_finalizations where finalization_key = $1::uuid", key,
+		r.tables.SQL("select file_id, binding_hash from upload_finalizations where finalization_key = $1::uuid"), key,
 	).Scan(&fileID, &savedBinding)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.File{}, false, nil
@@ -90,7 +90,7 @@ func (r *Repo) findFinalizedUpload(ctx context.Context, key, binding string) (mo
 func (r *Repo) lockReadyUploadSession(ctx context.Context, key string) error {
 	var status string
 	err := r.pgsql.DB().QueryRow(ctx, "filerepo.LockUploadSession",
-		"select status from upload_sessions where finalization_key = $1::uuid for update", key,
+		r.tables.SQL("select status from upload_sessions where finalization_key = $1::uuid for update"), key,
 	).Scan(&status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.ErrFinalizationGone
@@ -109,7 +109,7 @@ func (r *Repo) GetDeletionPlanForUpdate(ctx context.Context, id int64) (model.De
 	var body []byte
 	var completed bool
 	err := r.pgsql.DB().QueryRow(ctx, "filerepo.GetDeletionPlan",
-		"select payload, completed_at is not null from file_deletions where file_id = $1 for update", id).Scan(&body, &completed)
+		r.tables.SQL("select payload, completed_at is not null from file_deletions where file_id = $1 for update"), id).Scan(&body, &completed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DeletionPlan{}, false, nil
 	}
@@ -136,13 +136,13 @@ func (r *Repo) SaveDeletionPlan(ctx context.Context, plan model.DeletionPlan) er
 		return err
 	}
 	_, err = r.pgsql.DB().Exec(ctx, "filerepo.SaveDeletionPlan",
-		"insert into file_deletions (file_id, payload) values ($1, $2::jsonb)", plan.File.ID, body)
+		r.tables.SQL("insert into file_deletions (file_id, payload) values ($1, $2::jsonb)"), plan.File.ID, body)
 	return err
 }
 
 func (r *Repo) CompleteDeletionPlan(ctx context.Context, id int64) error {
 	tag, err := r.pgsql.DB().Exec(ctx, "filerepo.CompleteDeletionPlan",
-		"update file_deletions set completed_at = clock_timestamp() where file_id = $1 and completed_at is null", id)
+		r.tables.SQL("update file_deletions set completed_at = clock_timestamp() where file_id = $1 and completed_at is null"), id)
 	if err != nil {
 		return err
 	}

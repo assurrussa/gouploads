@@ -14,7 +14,7 @@ set expires_at = greatest(expires_at, clock_timestamp() + ($2 * interval '1 mill
     updated_at = clock_timestamp()
 where id = $1::uuid and status = 'ready'
 returning ` + sessionColumns
-	result, err := scanSession(r.db.DB().QueryRow(ctx, "tus_session_touch_ready", query, id, durationMilliseconds(ttl)))
+	result, err := scanSession(r.db.DB().QueryRow(ctx, "tus_session_touch_ready", r.tables.SQL(query), id, durationMilliseconds(ttl)))
 	if errors.Is(err, ErrNotFound) {
 		return s3Session{}, ErrUploadBusy
 	}
@@ -32,7 +32,7 @@ func (r *postgresSessionRepository) ClaimCleanup(
 		}
 		// Serialize cleanup with the application handoff, not just PATCH.
 		if _, err := r.db.DB().Exec(ctx, "tus_session_cleanup_handoff_lock",
-			"select pg_advisory_xact_lock(hashtextextended('gouploads:finalize:' || $1, 0))", current.FinalizationKey); err != nil {
+			"select pg_advisory_xact_lock(hashtextextended($1, 0))", r.tables.FinalizationLockKey(current.FinalizationKey)); err != nil {
 			return err
 		}
 		query := `update upload_sessions
@@ -44,7 +44,7 @@ where id = $1::uuid
   and ($4::boolean or expires_at < $5)
 returning ` + sessionColumns
 		session, err := scanSession(r.db.DB().QueryRow(
-			ctx, "tus_session_claim_cleanup", query, id, owner, durationMilliseconds(ttl), before.IsZero(), before,
+			ctx, "tus_session_claim_cleanup", r.tables.SQL(query), id, owner, durationMilliseconds(ttl), before.IsZero(), before,
 		))
 		if errors.Is(err, ErrNotFound) {
 			return ErrUploadBusy
@@ -54,7 +54,7 @@ returning ` + sessionColumns
 		}
 		var keep bool
 		row := r.db.DB().QueryRow(ctx, "tus_session_cleanup_handoff",
-			"select exists(select 1 from upload_finalizations where finalization_key = $1::uuid)", session.FinalizationKey,
+			r.tables.SQL("select exists(select 1 from upload_finalizations where finalization_key = $1::uuid)"), session.FinalizationKey,
 		)
 		if err := row.Scan(&keep); err != nil {
 			return err
@@ -66,9 +66,9 @@ returning ` + sessionColumns
 }
 
 func (r *postgresSessionRepository) DeleteClaimed(ctx context.Context, id string, claim sessionClaim) error {
-	tag, err := r.db.DB().Exec(ctx, "tus_session_delete_claimed", `delete from upload_sessions
+	tag, err := r.db.DB().Exec(ctx, "tus_session_delete_claimed", r.tables.SQL(`delete from upload_sessions
 where id = $1::uuid and status = 'cleaning' and lease_owner = $2::uuid
-  and revision = $3 and lease_until > clock_timestamp()`, id, claim.Owner, claim.Fence)
+  and revision = $3 and lease_until > clock_timestamp()`), id, claim.Owner, claim.Fence)
 	if err != nil {
 		return err
 	}

@@ -65,7 +65,7 @@ from evidence`
 	var snapshot model.DeletionRetentionSnapshot
 	var pendingAt, completedAt sql.NullTime
 	var projectedCount, projectedBytes int64
-	err := r.pgsql.DB().QueryRow(ctx, "filerepo.GetDeletionRetention", query, cutoff).Scan(
+	err := r.pgsql.DB().QueryRow(ctx, "filerepo.GetDeletionRetention", r.tables.SQL(query), cutoff).Scan(
 		&snapshot.ObservedAt, &snapshot.TotalCount, &snapshot.PendingCount, &snapshot.CompletedCount,
 		&snapshot.MalformedEnvelopeCount, &snapshot.UnrecognizedBindingCount, &snapshot.UnknownAgeCount,
 		&snapshot.PayloadJSONTextBytesEstimate, &snapshot.PendingPayloadJSONTextBytesEstimate,

@@ -13,6 +13,7 @@ import (
 
 	"github.com/assurrussa/gouploads/config"
 	"github.com/assurrussa/gouploads/infrastructure/storage/files/s3store"
+	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
 func BuildDurableStore(storageCfg config.StorageConfig, database pgsql.Client) (Store, error) {
@@ -25,6 +26,18 @@ func BuildDurableStore(storageCfg config.StorageConfig, database pgsql.Client) (
 
 func buildS3Store(storageCfg config.StorageConfig, database pgsql.Client) (Store, error) {
 	repo, err := newPostgresSessionRepository(database)
+	if err != nil {
+		return nil, err
+	}
+	return buildS3StoreWithRepository(storageCfg, repo)
+}
+
+// BuildDurableStoreWithPostgresTables uses one configured PostgreSQL layout.
+func BuildDurableStoreWithPostgresTables(storageCfg config.StorageConfig, database pgsql.Client, names uploadtables.PostgresNames) (Store, error) {
+	if storageCfg.Driver != config.StorageDriverS3 {
+		return NewFileStore(filepath.Join(storageCfg.Local.Root, "tmp", "tus"))
+	}
+	repo, err := newPostgresSessionRepositoryWithTables(database, names)
 	if err != nil {
 		return nil, err
 	}

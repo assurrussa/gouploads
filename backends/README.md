@@ -62,5 +62,19 @@ each independent layout. The migration ledger is bound to that layout, so
 changing names under a previously used ledger is rejected. Configuration does not rename tables or migrate
 existing data between layouts; plan such a move separately.
 
-The existing PostgreSQL runtime continues to support a separate schema and does
-not adopt these MySQL/SQLite identifier options.
+### PostgreSQL
+
+Existing calls to `host.NewOriginalRuntime` and existing schema-based
+deployments keep their historical table names. For a new named layout:
+
+1. Resolve a layout with `host.PostgresTablesWithPrefix("gouploads_", overrides)`.
+   An empty prefix selects the original names, unless overridden.
+2. Apply `host.MigratePostgresTables` with a dedicated file migration ledger.
+3. Configure the PostgreSQL Outbox repositories and its separate migration
+   ledger with the same jobs / failed-jobs names. That support is introduced
+   in [Outbox #51](https://github.com/assurrussa/outbox/pull/51).
+4. Construct `host.NewOriginalRuntimeWithPostgresTables` with the same layout.
+   Use the same single-schema search path for both migration and runtime pools.
+
+Changing the layout is not a data migration. The optional file-job association producer is not supported in named layouts.
+Use an ordinary Outbox producer and worker configured for the same queue names.
