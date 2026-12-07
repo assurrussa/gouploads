@@ -25,8 +25,8 @@ func main() {
 	report, err := importpolicy.Check(importpolicy.Config{
 		RepoRoot:                 repoRoot,
 		ConsumerRoots:            consumers,
-		SupportedRuntimePackages: externalconsumer.EmbeddingPackages[:],
-		SupportedTestPackages:    externalconsumer.SupportedPackages,
+		SupportedRuntimePackages: externalconsumer.RuntimeImportPolicyPackages(),
+		SupportedTestPackages:    externalconsumer.TestImportPolicyPackages(),
 	})
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "gouploads import policy check failed: %v\n", err)
@@ -35,7 +35,7 @@ func main() {
 	if !report.OK() {
 		_, _ = fmt.Fprintln(os.Stderr, report.Message())
 		_, _ = fmt.Fprintln(os.Stderr)
-		_, _ = fmt.Fprintln(os.Stderr, "Runtime host code may import only gouploads/host.")
+		_, _ = fmt.Fprintln(os.Stderr, "Allowed runtime imports:", strings.Join(externalconsumer.RuntimeImportPolicyPackages(), ", "))
 		_, _ = fmt.Fprintln(os.Stderr, "Test files and tests/testsupport packages may also import gouploads/hosttest.")
 		os.Exit(1)
 	}

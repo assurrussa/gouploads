@@ -18,7 +18,8 @@ direct-source S3 integration, mandatory local-filesystem and MinIO/PostgreSQL
 portable-media E2E, real PostgreSQL media-continuation persistence,
 worker-service reconstruction and Retry-After scheduling,
 external consumer manifest, local
-clean consumer probe, integration-tag clean consumer probe, import-policy
+clean consumer probe, integration-tag clean consumer probe, separate optional
+SQL backend consumer probe, import-policy
 checker, and the full module test suite.
 The Makefile uses shared Go caches outside the checkout, rooted at
 `$(HOME)/dev/projects/.cache/go`. `GO_SHARED_CACHE_ROOT` and individual cache
@@ -67,15 +68,17 @@ Before tagging, confirm that `reference/externalconsumer` lists every supported
 external package and no unsupported package:
 
 - runtime embedding: `github.com/assurrussa/gouploads/host`;
+- optional MySQL/SQLite runtime: `github.com/assurrussa/gouploads/backends/sqluploads`;
 - test support: `github.com/assurrussa/gouploads/hosttest`.
 
 Do not tell host projects to import `domain/files/*`, `config`, `di`,
 `infrastructure/*`, or `shared/*` directly. If a host needs something from an
 internal package, expose the narrow contract through `host` or `hosttest`.
 
-Runtime host code may import only `host`. Test files and packages under
-`tests` or `testsupport` may import `hosttest`. The import-policy gate enforces
-that split.
+Runtime host code may import `host` and, when using the optional MySQL/SQLite
+backend, `backends/sqluploads`. The rest of `backends` is not part of the public
+API. Test files and packages under `tests` or `testsupport` may also import
+`hosttest`. The import-policy gate enforces these distinctions.
 The `hosttest` integration helpers are public contracts, not aliases to
 `domain/files/tests`.
 They are compiled only with `-tags integration`; keep their required

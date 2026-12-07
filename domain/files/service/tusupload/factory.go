@@ -1,6 +1,7 @@
 package tusupload
 
 import (
+	"database/sql"
 	"net/http"
 	"path/filepath"
 
@@ -23,12 +24,27 @@ func BuildDurableStore(storageCfg config.StorageConfig, database pgsql.Client) (
 }
 
 func buildS3Store(storageCfg config.StorageConfig, database pgsql.Client) (Store, error) {
-	var err error
-	storageCfg, err = config.NormalizeStorageConfig(storageCfg)
+	repo, err := newPostgresSessionRepository(database)
 	if err != nil {
 		return nil, err
 	}
-	repo, err := newPostgresSessionRepository(database)
+	return buildS3StoreWithRepository(storageCfg, repo)
+}
+
+// BuildDurableStoreWithSQL wires the same S3 store to SQL-backed protocol state.
+func BuildDurableStoreWithSQL(storageCfg config.StorageConfig, dialect string, pool *sql.DB, tx SQLSessionTransactions) (Store, error) {
+	if storageCfg.Driver != config.StorageDriverS3 {
+		return NewFileStore(filepath.Join(storageCfg.Local.Root, "tmp", "tus"))
+	}
+	repo, err := NewSQLSessionRepository(dialect, pool, tx)
+	if err != nil {
+		return nil, err
+	}
+	return buildS3StoreWithRepository(storageCfg, repo)
+}
+
+func buildS3StoreWithRepository(storageCfg config.StorageConfig, repo sessionRepository) (Store, error) {
+	storageCfg, err := config.NormalizeStorageConfig(storageCfg)
 	if err != nil {
 		return nil, err
 	}

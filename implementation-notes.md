@@ -1009,3 +1009,14 @@ Make/Task environment probes; YAML graphs, shell syntax and diff checks passed.
   contains sha3/acme/autocert, not openpgp. Module findings are not reachable
   vulnerability findings. The patched full symbol scan subsequently passed with
   zero reachable vulnerabilities; the gate matrix records remaining release limits.
+
+### Original upload persistence boundary
+
+- Keep the PostgreSQL constructor and return type unchanged. Inject a file
+  persistence port, context-scoped transaction runner, Outbox and optional TUS
+  store through a separate constructor; both paths assemble the same uploader,
+  deletion job and finalizer.
+- Acceptance for the bundled alternative backends is a later code step:
+  PostgreSQL, MySQL and SQLite operate without a second database, prove
+  upload-resume/replay and atomic outbox rollback, and do not change an
+  existing PostgreSQL schema or migration ledger.

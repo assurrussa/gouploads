@@ -19,6 +19,20 @@ var SupportedPackages = joinPackageGroups(
 
 var SupportedPackageCount = len(SupportedPackages)
 
+// OptionalBackendPackages are validated separately from the core module
+// so ordinary consumers do not acquire the backend's dependency graph.
+var OptionalBackendPackages = [...]string{
+	"github.com/assurrussa/gouploads/backends/sqluploads",
+}
+
+func RuntimeImportPolicyPackages() []string {
+	return joinPackageGroups(EmbeddingPackages[:], OptionalBackendPackages[:])
+}
+
+func TestImportPolicyPackages() []string {
+	return joinPackageGroups(SupportedPackages, OptionalBackendPackages[:])
+}
+
 func joinPackageGroups(groups ...[]string) []string {
 	var count int
 	for _, group := range groups {

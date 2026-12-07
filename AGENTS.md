@@ -56,6 +56,7 @@ Supported external package paths are defined by
 `reference/externalconsumer`.
 
 - Runtime embedding package: `github.com/assurrussa/gouploads/host`
+- Optional MySQL/SQLite runtime: `github.com/assurrussa/gouploads/backends/sqluploads`
 - External test-support package: `github.com/assurrussa/gouploads/hosttest`
 
 Host runtime code should not import `domain/files/*`, `config`, `di`,

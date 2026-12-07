@@ -65,18 +65,50 @@ type OriginalRuntime struct {
 	Jobs      []outbox.Job
 }
 
-// NewOriginalRuntime does not start workers, mount routes or own supplied clients.
+// NewOriginalRuntime assembles the existing PostgreSQL runtime. Its public
+// contract and concrete repository are retained for existing consumers.
 func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalRuntime, error) {
-	var err error
-	cfg, err = uploadconfig.NormalizeProcessingConfig(cfg)
+	cfg, err := normalizeOriginalProcessing(cfg)
 	if err != nil {
 		return nil, err
 	}
-	if cfg.ProcessingMode != ProcessingOriginalOnly {
-		return nil, errors.New("NewOriginalRuntime requires original_only; use explicit media pipeline wiring for media_resizer")
-	}
 	if nilRuntimeDependency(deps.Database) || nilRuntimeDependency(deps.Transaction) || nilRuntimeDependency(deps.Outbox) {
 		return nil, errors.New("original runtime requires database, transaction manager and outbox")
+	}
+	repo, err := NewFileRepo(deps.Database, deps.Transaction)
+	if err != nil {
+		return nil, err
+	}
+	runtime, err := buildOriginalRuntime(cfg, OriginalPersistence{
+		Transaction: deps.Transaction, Files: repo, Outbox: deps.Outbox,
+		Logger: deps.Logger, Events: deps.Events, Storage: deps.Storage, ContentScanner: deps.ContentScanner,
+	}, func(cfg StorageConfig) (TusStore, error) {
+		return NewTusStore(cfg, deps.Database)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &OriginalRuntime{
+		Uploader: runtime.Uploader, Files: repo, Storage: runtime.Storage,
+		TusStore: runtime.TusStore, Finalizer: runtime.Finalizer, Jobs: runtime.Jobs,
+	}, nil
+}
+
+func normalizeOriginalProcessing(cfg StorageConfig) (StorageConfig, error) {
+	normalized, err := uploadconfig.NormalizeProcessingConfig(cfg)
+	if err != nil {
+		return StorageConfig{}, err
+	}
+	if normalized.ProcessingMode != ProcessingOriginalOnly {
+		return StorageConfig{}, errors.New("NewOriginalRuntime requires original_only; use explicit media pipeline wiring for media_resizer")
+	}
+	return normalized, nil
+}
+
+func buildOriginalRuntime(cfg StorageConfig, deps OriginalPersistence, buildTus func(StorageConfig) (TusStore, error)) (*PersistentOriginalRuntime, error) {
+	var err error
+	if nilRuntimeDependency(deps.Files) || nilRuntimeDependency(deps.Transaction) || nilRuntimeDependency(deps.Outbox) {
+		return nil, errors.New("original runtime requires file persistence, transaction manager and outbox")
 	}
 	if nilRuntimeDependency(deps.Logger) {
 		deps.Logger = logger.Discard()
@@ -113,10 +145,7 @@ func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalR
 			return nil, err
 		}
 	}
-	repo, err := NewFileRepo(deps.Database, deps.Transaction)
-	if err != nil {
-		return nil, err
-	}
+	repo := deps.Files
 	uploader, err := uploadservice.NewWithProcessing(uploadservice.NewOptions(deps.Transaction,
 		deps.Outbox,
 		repo,
@@ -154,7 +183,7 @@ func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalR
 	if err != nil {
 		return nil, err
 	}
-	tusStore, err := NewTusStore(cfg, deps.Database)
+	tusStore, err := buildTus(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("build original TUS store: %w", err)
 	}
@@ -162,7 +191,7 @@ func NewOriginalRuntime(cfg StorageConfig, deps OriginalRuntimeDeps) (*OriginalR
 	if err != nil {
 		return nil, err
 	}
-	return &OriginalRuntime{
+	return &PersistentOriginalRuntime{
 		Uploader:  uploader,
 		Files:     repo,
 		Storage:   storage,
