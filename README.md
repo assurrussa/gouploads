@@ -248,3 +248,14 @@ Media-resizer admission and durable client reconciliation follow the
 [media admission contract](docs/media-admission.md). A 202 is not completion;
 all client workers must be upgraded together before continuation-producing
 clients are enabled.
+
+### Host-owned transactions for original uploads
+
+`host.NewPostgresWithHostTransaction` reuses the same file schema and queries
+while letting the application own the database connection and transactions.
+Supply a `host.SQLReader` that sees the active host transaction and a
+`host.SQLTransaction` that joins the host's write context. An Outbox producer
+must stage through that same transaction. An application may use a final disk
+while leaving the TUS spool local. The host path does not replace the existing
+S3 TUS session store, and a plain producer does not record file/job diagnostics
+associations (use a compatible associated producer when required).

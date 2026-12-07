@@ -14,7 +14,7 @@ var migrations embed.FS
 
 // Migrate explicitly applies only GoUploads file migrations to the pool.
 func (s *Store) Migrate(ctx context.Context) error {
-	if _, err := s.Tx(ctx); !errors.Is(err, errTransactionRequired) {
+	if _, err := s.active(ctx); !errors.Is(err, errTransactionRequired) {
 		return errors.New("sqlfiles: run migrations outside the upload transaction")
 	}
 	scripts, err := fs.Sub(migrations, "migrations/"+s.dialect)

@@ -14,7 +14,7 @@ import (
 func (r *Repo) MarkMediaFailed(ctx context.Context, id int64) (model.File, bool, error) {
 	var file model.File
 	changed := false
-	err := r.trxManager.RunInTx(ctx, func(ctx context.Context) error {
+	err := r.transaction(ctx, func(ctx context.Context) error {
 		var err error
 		file, err = r.GetByIDForUpdate(ctx, id)
 		if err != nil || file.ID == 0 {

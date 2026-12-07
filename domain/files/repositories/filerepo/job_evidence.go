@@ -58,31 +58,27 @@ left join files f on f.id = requested.id
 left join jobs j on j.id = l.job_id
 left join jobs_failed d on d.job_id = l.job_id
 order by l.created_at desc, l.job_id desc`
-	rows, err := r.pgsql.DB().Query(ctx, "filerepo.GetFileJobs", r.tables.SQL(query), fileID, string(operation))
-	if err != nil {
-		return model.FileJobSnapshot{}, err
-	}
-	defer rows.Close()
 	result := model.FileJobSnapshot{Jobs: []model.FileJobEvidence{}}
-	for rows.Next() {
+	visit := func(row scanRow) error {
 		var job model.FileJobEvidence
 		var binding, revision string
-		if err := rows.Scan(&result.ObservedAt, &job.JobID, &job.Name, &job.SchemaVersion,
+		if err := row.Scan(&result.ObservedAt, &job.JobID, &job.Name, &job.SchemaVersion,
 			&binding, &job.Binding, &job.State, &job.Attempts, &revision); err != nil {
-			return model.FileJobSnapshot{}, err
+			return err
 		}
 		if job.JobID == "" {
-			continue
+			return nil
 		}
 		if len(result.Jobs) == fileJobEvidenceLimit {
 			result.Truncated = true
-			continue
+			return nil
 		}
 		job.Generation = fileJobReference(binding)
 		job.Revision = fileJobReference(job.JobID + ":" + revision + ":" + string(job.State))
 		result.Jobs = append(result.Jobs, job)
+		return nil
 	}
-	if err := rows.Err(); err != nil {
+	if err := r.visitRows(ctx, visit, "filerepo.GetFileJobs", r.tables.SQL(query), fileID, string(operation)); err != nil {
 		return model.FileJobSnapshot{}, err
 	}
 	return result, nil

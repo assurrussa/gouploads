@@ -23,7 +23,7 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 	}
 	var f host.File
 	err = s.RunInTx(ctx, func(ctx context.Context) error {
-		tx, _ := s.Tx(ctx)
+		tx, _ := s.active(ctx)
 		claim := "INSERT INTO " + s.table(s.tables.Finalizations) + "(finalization_key,binding_hash) VALUES(?,?) "
 		if s.dialect == MySQL {
 			claim += "ON DUPLICATE KEY UPDATE finalization_key=" + s.table(s.tables.Finalizations) + ".finalization_key"
@@ -93,7 +93,7 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 }
 
 func (s *Store) GetDeletionPlanForUpdate(ctx context.Context, id int64) (host.DeletionPlan, bool, error) {
-	tx, err := s.Tx(ctx)
+	tx, err := s.active(ctx)
 	if err != nil {
 		return host.DeletionPlan{}, false, err
 	}
@@ -118,7 +118,7 @@ func (s *Store) GetDeletionPlanForUpdate(ctx context.Context, id int64) (host.De
 }
 
 func (s *Store) SaveDeletionPlan(ctx context.Context, plan host.DeletionPlan) error {
-	tx, err := s.Tx(ctx)
+	tx, err := s.active(ctx)
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func (s *Store) SaveDeletionPlan(ctx context.Context, plan host.DeletionPlan) er
 }
 
 func (s *Store) CompleteDeletionPlan(ctx context.Context, id int64) error {
-	tx, err := s.Tx(ctx)
+	tx, err := s.active(ctx)
 	if err != nil {
 		return err
 	}

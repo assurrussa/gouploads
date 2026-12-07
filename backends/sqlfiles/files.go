@@ -62,7 +62,7 @@ func fileValues(f host.File) ([]any, error) {
 }
 
 func (s *Store) Create(ctx context.Context, file host.File) (int64, error) {
-	e, err := s.executor(ctx)
+	e, err := s.writeExecutor(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -83,7 +83,7 @@ func (s *Store) Update(ctx context.Context, id int64, file host.File) error {
 	if id <= 0 {
 		return errors.New("sqlfiles: invalid file id")
 	}
-	e, err := s.executor(ctx)
+	e, err := s.writeExecutor(ctx)
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func (s *Store) Update(ctx context.Context, id int64, file host.File) error {
 	return nil
 }
 
-func (s *Store) get(ctx context.Context, e executor, id int64, suffix string) (host.File, error) {
+func (s *Store) get(ctx context.Context, e host.SQLExecutor, id int64, suffix string) (host.File, error) {
 	if id <= 0 {
 		return host.File{}, errors.New("sqlfiles: invalid file id")
 	}
@@ -132,7 +132,7 @@ func (s *Store) GetByID(ctx context.Context, id int64) (host.File, error) {
 }
 
 func (s *Store) GetByIDForUpdate(ctx context.Context, id int64) (host.File, error) {
-	tx, err := s.Tx(ctx)
+	tx, err := s.active(ctx)
 	if err != nil {
 		return host.File{}, err
 	}
@@ -143,7 +143,7 @@ func (s *Store) DeleteByID(ctx context.Context, id int64) error {
 	if id <= 0 {
 		return errors.New("sqlfiles: invalid file id")
 	}
-	e, err := s.executor(ctx)
+	e, err := s.writeExecutor(ctx)
 	if err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func fileTypeFilter(raw string) (string, any, error) {
 	}
 }
 
-func (s *Store) lockPrimary(ctx context.Context, tx *sql.Tx, object string, id int64) error {
+func (s *Store) lockPrimary(ctx context.Context, tx host.SQLExecutor, object string, id int64) error {
 	if object == "" || id <= 0 {
 		return errors.New("sqlfiles: primary object binding is required")
 	}
@@ -251,7 +251,7 @@ func (s *Store) checkBinding(ctx context.Context, id int64, object string, objec
 
 func (s *Store) ClearPrimary(ctx context.Context, object string, objectID, exclude int64) error {
 	return s.RunInTx(ctx, func(ctx context.Context) error {
-		tx, _ := s.Tx(ctx)
+		tx, _ := s.active(ctx)
 		if err := s.lockPrimary(ctx, tx, object, objectID); err != nil {
 			return err
 		}
@@ -271,7 +271,7 @@ func (s *Store) ClearPrimary(ctx context.Context, object string, objectID, exclu
 
 func (s *Store) SetPrimary(ctx context.Context, id int64, object string, objectID int64) error {
 	return s.RunInTx(ctx, func(ctx context.Context) error {
-		tx, _ := s.Tx(ctx)
+		tx, _ := s.active(ctx)
 		if err := s.lockPrimary(ctx, tx, object, objectID); err != nil {
 			return err
 		}

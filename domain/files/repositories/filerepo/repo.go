@@ -15,7 +15,8 @@ type Options struct {
 }
 
 type Repo struct {
-	tables uploadtables.PostgresNames
+	tables   uploadtables.PostgresNames
+	external *hostDatabase
 	Options
 }
 

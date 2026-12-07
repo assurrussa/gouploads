@@ -80,3 +80,9 @@ deployments keep their historical table names. For a new named layout:
 
 Changing the layout is not a data migration. The optional file-job association producer is not supported in named layouts.
 Use an ordinary Outbox producer and worker configured for the same queue names.
+
+`sqluploads.NewWithHostTransaction` joins a MySQL or SQLite host's writer
+transaction for original uploads using local TUS staging. Supply the same
+writer for reads and for the Outbox producer; keep MySQL at READ COMMITTED.
+SQLite obtains the existing writer lock before its file operations. This
+does not replace the distributed S3 TUS session engine.

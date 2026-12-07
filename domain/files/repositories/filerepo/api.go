@@ -2,6 +2,7 @@ package filerepo
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -91,14 +92,14 @@ func (r *Repo) List(ctx context.Context, filters ListFilters) ([]model.File, int
 	var total int
 	if !filters.SkipTotal {
 		count := querybuilder.BuilderDollar().Select("count(id)").From(r.tables.SQL(tableName)).Where(conditions)
-		if err := r.pgsql.DB().ScanOnex(ctx, op, &total, count); err != nil {
+		if err := r.scanOne(ctx, op, &total, count, false); err != nil {
 			return nil, 0, fmt.Errorf("count files: %w", pgsql.ErrorTransform(err))
 		}
 	}
 	query := querybuilder.BuilderDollar().Select(columns...).From(r.tables.SQL(tableName)).Where(conditions).
 		OrderBy("created_at DESC", "id DESC").Limit(uint64(filters.Limit)).Offset(uint64(filters.Offset))
 	var files []model.File
-	if err := r.pgsql.DB().ScanAllx(ctx, op, &files, query); err != nil {
+	if err := r.scanAll(ctx, op, &files, query); err != nil {
 		return nil, 0, fmt.Errorf("query files: %w", pgsql.ErrorTransform(err))
 	}
 	return files, total, nil
@@ -149,7 +150,7 @@ func (r *Repo) Create(ctx context.Context, file model.File) (int64, error) {
 	values[columnUpdatedAt] = file.UpdatedAt
 	query := querybuilder.BuilderDollar().Insert(r.tables.SQL(tableName)).Suffix("RETURNING id").SetMap(values)
 	var id int64
-	if err := r.pgsql.DB().Getx(ctx, "filerepo.Create", &id, query); err != nil {
+	if err := r.getInserted(ctx, "filerepo.Create", &id, query); err != nil {
 		return 0, fmt.Errorf("create file: %w", pgsql.ErrorTransform(err))
 	}
 	return id, nil
@@ -163,11 +164,11 @@ func (r *Repo) Update(ctx context.Context, id int64, file model.File) error {
 	values[columnUpdatedAt] = time.Now()
 	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
 		SetMap(values).Where(squirrel.Eq{columnID: id, columnDeletedAt: nil})
-	tag, err := r.pgsql.DB().Execx(ctx, "filerepo.Update", query)
+	tag, err := r.execx(ctx, "filerepo.Update", query)
 	if err != nil {
 		return fmt.Errorf("update file: %w", pgsql.ErrorTransform(err))
 	}
-	if tag.RowsAffected() != 1 {
+	if tag != 1 {
 		return model.ErrFileNotFound
 	}
 	return nil
@@ -182,8 +183,8 @@ func (r *Repo) GetByID(ctx context.Context, id int64) (model.File, error) {
 		columnDeletedAt: nil,
 	}).Limit(1)
 	var file model.File
-	if err := r.pgsql.DB().ScanOnex(ctx, "filerepo.GetByID", &file, query); err != nil {
-		if pgxscan.NotFound(err) {
+	if err := r.scanOne(ctx, "filerepo.GetByID", &file, query, false); err != nil {
+		if pgxscan.NotFound(err) || errors.Is(err, sql.ErrNoRows) {
 			return model.File{}, nil
 		}
 		return model.File{}, fmt.Errorf("get file: %w", pgsql.ErrorTransform(err))
@@ -198,7 +199,7 @@ func (r *Repo) DeleteByID(ctx context.Context, id int64) error {
 	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
 		Set(columnDeletedAt, time.Now()).Set(columnUpdatedAt, time.Now()).
 		Where(squirrel.Eq{columnID: id, columnDeletedAt: nil})
-	if _, err := r.pgsql.DB().Execx(ctx, "filerepo.DeleteByID", query); err != nil {
+	if _, err := r.execx(ctx, "filerepo.DeleteByID", query); err != nil {
 		return fmt.Errorf("delete file: %w", pgsql.ErrorTransform(err))
 	}
 	return nil
@@ -209,7 +210,7 @@ func (r *Repo) GetByObjectType(ctx context.Context, objectType string, objectID 
 		Where(squirrel.Eq{columnObjectType: objectType, columnObjectID: objectID, columnDeletedAt: nil}).
 		OrderBy("is_primary DESC", "position ASC", "created_at DESC", "id DESC")
 	var files []model.File
-	if err := r.pgsql.DB().ScanAllx(ctx, "filerepo.GetByObjectType", &files, query); err != nil {
+	if err := r.scanAll(ctx, "filerepo.GetByObjectType", &files, query); err != nil {
 		return nil, fmt.Errorf("query object files: %w", pgsql.ErrorTransform(err))
 	}
 	return files, nil
@@ -220,7 +221,7 @@ func (r *Repo) lockPrimary(ctx context.Context, objectType string, objectID int6
 		return errors.New("primary object binding is required")
 	}
 	key := r.tables.PrimaryLockKey(objectType, objectID)
-	_, err := r.pgsql.DB().Exec(ctx, "filerepo.LockPrimary", "select pg_advisory_xact_lock(hashtextextended($1, 0))", key)
+	_, err := r.exec(ctx, "filerepo.LockPrimary", "select pg_advisory_xact_lock(hashtextextended($1, 0))", key)
 	return err
 }
 
@@ -239,7 +240,7 @@ func (r *Repo) checkPrimaryBinding(ctx context.Context, id int64, objectType str
 }
 
 func (r *Repo) ClearPrimary(ctx context.Context, objectType string, objectID int64, excludeID int64) error {
-	return r.trxManager.RunInTx(ctx, func(ctx context.Context) error {
+	return r.transaction(ctx, func(ctx context.Context) error {
 		if err := r.lockPrimary(ctx, objectType, objectID); err != nil {
 			return err
 		}
@@ -254,7 +255,7 @@ func (r *Repo) ClearPrimary(ctx context.Context, objectType string, objectID int
 		if excludeID > 0 {
 			query = query.Where(squirrel.NotEq{columnID: excludeID})
 		}
-		if _, err := r.pgsql.DB().Execx(ctx, "filerepo.ClearPrimary", query); err != nil {
+		if _, err := r.execx(ctx, "filerepo.ClearPrimary", query); err != nil {
 			return fmt.Errorf("clear primary: %w", pgsql.ErrorTransform(err))
 		}
 		return nil
@@ -264,7 +265,7 @@ func (r *Repo) ClearPrimary(ctx context.Context, objectType string, objectID int
 // SetPrimary never changes the owning object. Rebinding requires a separate,
 // explicitly authorized domain operation, not an implicit side effect here.
 func (r *Repo) SetPrimary(ctx context.Context, id int64, objectType string, objectID int64) error {
-	return r.trxManager.RunInTx(ctx, func(ctx context.Context) error {
+	return r.transaction(ctx, func(ctx context.Context) error {
 		if err := r.lockPrimary(ctx, objectType, objectID); err != nil {
 			return err
 		}
@@ -274,11 +275,11 @@ func (r *Repo) SetPrimary(ctx context.Context, id int64, objectType string, obje
 		query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).
 			Set(columnIsPrimary, true).Set(columnUpdatedAt, time.Now()).
 			Where(squirrel.Eq{columnID: id, columnObjectType: objectType, columnObjectID: objectID, columnDeletedAt: nil})
-		tag, err := r.pgsql.DB().Execx(ctx, "filerepo.SetPrimary", query)
+		tag, err := r.execx(ctx, "filerepo.SetPrimary", query)
 		if err != nil {
 			return fmt.Errorf("set primary: %w", pgsql.ErrorTransform(err))
 		}
-		if tag.RowsAffected() != 1 {
+		if tag != 1 {
 			return model.ErrFileNotFound
 		}
 		return nil
@@ -291,11 +292,11 @@ func (r *Repo) UpdatePosition(ctx context.Context, id int64, position int) error
 	}
 	query := querybuilder.BuilderDollar().Update(r.tables.SQL(tableName)).Set(columnPosition, position).
 		Set(columnUpdatedAt, squirrel.Expr("NOW()")).Where(squirrel.Eq{columnID: id, columnDeletedAt: nil})
-	tag, err := r.pgsql.DB().Execx(ctx, "filerepo.UpdatePosition", query)
+	tag, err := r.execx(ctx, "filerepo.UpdatePosition", query)
 	if err != nil {
 		return fmt.Errorf("update file position: %w", pgsql.ErrorTransform(err))
 	}
-	if tag.RowsAffected() != 1 {
+	if tag != 1 {
 		return model.ErrFileNotFound
 	}
 	return nil
@@ -316,9 +317,9 @@ func (r *Repo) CleanupExpiredFiles(ctx context.Context, batchSize, minutes int) 
   ORDER BY f.id ASC FOR UPDATE OF f SKIP LOCKED LIMIT $3
 )
 DELETE FROM files t USING c WHERE t.id = c.id;`
-	tag, err := r.pgsql.DB().Exec(ctx, "CleanupExpiredFiles", r.tables.SQL(query), time.Now(), minutes, batchSize)
+	tag, err := r.exec(ctx, "CleanupExpiredFiles", r.tables.SQL(query), time.Now(), minutes, batchSize)
 	if err != nil {
 		return 0, fmt.Errorf("clean up files: %w", pgsql.ErrorTransform(err))
 	}
-	return tag.RowsAffected(), nil
+	return tag, nil
 }
