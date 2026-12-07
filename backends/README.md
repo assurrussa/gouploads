@@ -58,7 +58,8 @@ Set `prefix := ""` only when intentionally targeting unprefixed tables. In a
 shared database ensure no configured name, especially `jobs`, belongs to
 Laravel or another queue system. Use portable SQL identifiers and ordinary
 (non-reserved) names for migration ledgers. Set a distinct migration ledger for
-each independent layout. Configuration does not rename tables or migrate
+each independent layout. The migration ledger is bound to that layout, so
+changing names under a previously used ledger is rejected. Configuration does not rename tables or migrate
 existing data between layouts; plan such a move separately.
 
 The existing PostgreSQL runtime continues to support a separate schema and does

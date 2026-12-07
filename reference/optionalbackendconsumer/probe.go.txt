@@ -63,6 +63,16 @@ func TestOptionalBackendEntryPoint(t *testing.T) {
 				}
 			}
 			if tt.jobs != "jobs" {
+				// Neither a missing target nor a host-owned target may reuse a
+				// ledger from a different configured layout.
+				for _, target := range []string{"absent_jobs", "jobs"} {
+					changed := tt.layout
+					changed.Overrides.Jobs = target
+					err := sqluploads.MigrateWithTables(ctx, "sqlite", pool, changed)
+					if err == nil {
+						t.Fatalf("accepted a differently named jobs table under the old ledger: %s", target)
+					}
+				}
 				var marker string
 				if err := pool.QueryRowContext(ctx, "SELECT test_marker FROM jobs").Scan(&marker); err != nil || marker != "laravel" {
 					t.Fatalf("Laravel's jobs table changed: %q, %v", marker, err)
