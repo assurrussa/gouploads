@@ -43,7 +43,9 @@ func (s *Store) FinalizeUpload(ctx context.Context, key, binding string, require
 		}
 		var err error
 		if saved.Valid {
-			f, err = s.GetByID(ctx, saved.Int64)
+			// Match the claim's current read on MySQL: an ambient repeatable-read
+			// transaction may otherwise look up the file in an older snapshot.
+			f, err = s.GetByIDForUpdate(ctx, saved.Int64)
 			if err != nil {
 				return err
 			}
