@@ -18,7 +18,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/backends/pgsql/storage/transaction"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 	"github.com/gofiber/fiber/v3"
@@ -38,6 +37,7 @@ import (
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
 	"github.com/assurrussa/gouploads/host"
 	"github.com/assurrussa/gouploads/hosttest"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 func TestIntegrationLocalMedia(t *testing.T) {

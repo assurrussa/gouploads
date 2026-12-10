@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -25,6 +24,7 @@ import (
 	uploadmocks "github.com/assurrussa/gouploads/domain/files/service/uploadservice/mocks"
 	"github.com/assurrussa/gouploads/internal/audiofixture"
 	"github.com/assurrussa/gouploads/internal/filepolicy"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 func newPreflightService(t *testing.T, mode config.ProcessingMode) *uploadservice.Service {

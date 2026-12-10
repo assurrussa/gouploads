@@ -12,7 +12,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/google/uuid"
 
 	uploadconfig "github.com/assurrussa/gouploads/config"
@@ -21,6 +20,7 @@ import (
 	filestorage "github.com/assurrussa/gouploads/infrastructure/storage/files"
 	"github.com/assurrussa/gouploads/internal/filepolicy"
 	"github.com/assurrussa/gouploads/internal/filesanitize"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 const (

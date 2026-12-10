@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/require"
 
 	"github.com/assurrussa/gouploads/host"
@@ -25,7 +24,6 @@ func TestOriginalRuntimeSurface(t *testing.T) {
 func TestOriginalOutboxRegistrationNeedsNoMediaCommands(t *testing.T) {
 	// These are registration-only sentinels; never execute uninitialized commands.
 	jobs, err := host.BuildOutboxJobs(host.OutboxJobDeps{
-		Logger:                  logger.Discard(),
 		UseCaseFinalizeOriginal: &host.FinalizeOriginalCommand{},
 		UseCaseDeleteFile:       &host.DeleteFileCommand{},
 	})
@@ -36,7 +34,7 @@ func TestOriginalOutboxRegistrationNeedsNoMediaCommands(t *testing.T) {
 
 func TestPartialMediaRegistrationFailsClosed(t *testing.T) {
 	_, err := host.BuildOutboxJobs(host.OutboxJobDeps{
-		Logger: logger.Discard(), UseCaseDeleteFile: &host.DeleteFileCommand{},
+		UseCaseDeleteFile: &host.DeleteFileCommand{},
 		UseCaseSendResize: &host.SendResizeCommand{},
 	})
 	require.Error(t, err)

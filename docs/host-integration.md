@@ -229,7 +229,11 @@ flow remains pass-through.
    request body into `host.BuildListenResizeRequest(...)`, then call
    `host.ListenResizeHandler`.
 
-6. Register background upload jobs in the host outbox service.
+6. Register background upload jobs in the host outbox service. Logging is
+   optional: omit `Logger` for silent operation, or pass a `*slog.Logger`
+   or an implementation of `host.Logger` to keep the host's logging setup.
+   For the configuration-based DI module, use `host.BootstrapDependenciesWithLogger(log)`
+   instead of registering a particular logger package in the container.
 
    ```go
    for _, job := range host.OutboxJobs(host.OutboxJobDeps{

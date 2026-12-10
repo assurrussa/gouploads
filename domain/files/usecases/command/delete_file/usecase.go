@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 
 	"github.com/assurrussa/gouploads/domain/files/model"
@@ -21,6 +20,7 @@ import (
 	eventstream "github.com/assurrussa/gouploads/internal/events"
 	"github.com/assurrussa/gouploads/internal/filesanitize"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks

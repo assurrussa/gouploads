@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/require"
 
 	"github.com/assurrussa/gouploads/domain/files/model"
 	clientresizer "github.com/assurrussa/gouploads/domain/files/service/client_resizer"
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 // A video job owns both the video and its image previews. The image's content

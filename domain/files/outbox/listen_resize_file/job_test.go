@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -13,6 +12,7 @@ import (
 	listenresizefilejob "github.com/assurrussa/gouploads/domain/files/outbox/listen_resize_file"
 	listenresizefilejobmocks "github.com/assurrussa/gouploads/domain/files/outbox/listen_resize_file/mocks"
 	usecase "github.com/assurrussa/gouploads/domain/files/usecases/command/listen_resize_file"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 
@@ -24,6 +23,7 @@ import (
 	fileshared "github.com/assurrussa/gouploads/domain/files/shared"
 	"github.com/assurrussa/gouploads/internal/filepolicy"
 	"github.com/assurrussa/gouploads/internal/filesanitize"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	"github.com/assurrussa/gouploads/shared/uploadstrategies"
 )
 
@@ -117,9 +117,7 @@ func NewHandlerWithPolicy(
 	urlComposer URLComposer,
 	policy HandlerPolicy,
 ) *Handler {
-	if lg == nil {
-		lg = logger.Discard()
-	}
+	lg = logger.Default(lg)
 	if contextBuilder == nil {
 		contextBuilder = func(context.Context, map[string]string) (uploadstrategies.UploadContext, error) {
 			return uploadstrategies.UploadContext{}, errors.New("upload identity is not configured")

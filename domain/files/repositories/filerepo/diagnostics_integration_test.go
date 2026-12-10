@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	pgsqlclient "github.com/assurrussa/outbox/backends/pgsql/storage/pgsqlclient"
 	"github.com/assurrussa/outbox/backends/pgsql/storage/transaction"
 	"github.com/google/uuid"
@@ -21,6 +20,7 @@ import (
 
 	testshelpers "github.com/assurrussa/gouploads/domain/files/tests"
 	"github.com/assurrussa/gouploads/host"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 // This fixture owns exactly one random schema. It never resets a shared database

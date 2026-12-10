@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	gologger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/backends/pgsql/migrations"
 	"github.com/assurrussa/outbox/backends/pgsql/storage"
 	"github.com/assurrussa/outbox/backends/pgsql/storage/transaction"
@@ -27,6 +26,7 @@ import (
 	"github.com/assurrussa/gouploads/host"
 	"github.com/assurrussa/gouploads/hosttest"
 	"github.com/assurrussa/gouploads/internal/audiofixture"
+	gologger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 func TestIntegrationAudioOriginals(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/shared/types"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -18,6 +17,7 @@ import (
 	"github.com/assurrussa/gouploads/domain/files/shared"
 	testshelpers "github.com/assurrussa/gouploads/domain/files/tests"
 	"github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type associatedUploadQueue struct {

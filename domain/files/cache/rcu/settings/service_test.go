@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -14,6 +13,7 @@ import (
 
 	rcusettings "github.com/assurrussa/gouploads/domain/files/cache/rcu/settings"
 	rcusettingsmocks "github.com/assurrussa/gouploads/domain/files/cache/rcu/settings/mocks"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

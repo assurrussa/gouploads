@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	logger "github.com/assurrussa/gologger"
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 
 	"github.com/assurrussa/gouploads/domain/files/model"
@@ -13,6 +12,7 @@ import (
 	"github.com/assurrussa/gouploads/domain/files/shared/fileurl"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks
@@ -60,7 +60,7 @@ func New(opts Options) (*Service, error) {
 		return nil, fmt.Errorf("validate service options: %w", err)
 	}
 
-	opts.logger = opts.logger.WithNamed(loggerName)
+	opts.logger = logger.Named(opts.logger, loggerName)
 
 	return &Service{
 		Options: opts,
@@ -91,7 +91,7 @@ func (j *Service) handle(ctx context.Context, payload string, fnCall FnCallAfter
 		return fmt.Errorf("%s get file id %d: %w", data.EventType, data.FileID, err)
 	}
 
-	taskLogger := j.logger.WithAttrs(
+	taskLogger := logger.WithAttrs(j.logger,
 		slog.String("event_type", data.EventType),
 		slog.String("user_id", data.UserID.String()),
 		slog.Int64("file_id", data.FileID),

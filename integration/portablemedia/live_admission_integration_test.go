@@ -25,7 +25,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/backends/pgsql/storage/transaction"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 	"github.com/stretchr/testify/require"
@@ -42,6 +41,7 @@ import (
 	"github.com/assurrussa/gouploads/host"
 	"github.com/assurrussa/gouploads/hosttest"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 // TestIntegrationLiveAdmissionClientChain uses actual media-resizer/Picodata,

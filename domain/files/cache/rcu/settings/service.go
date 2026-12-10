@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"github.com/assurrussa/gocache/rcu"
-	logger "github.com/assurrussa/gologger"
+
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks

@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -29,6 +28,7 @@ import (
 	uploadhttp "github.com/assurrussa/gouploads/domain/files/transport/http"
 	mocks "github.com/assurrussa/gouploads/domain/files/transport/http/mocks"
 	"github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	"github.com/assurrussa/gouploads/shared/uploadstrategies"
 )
 

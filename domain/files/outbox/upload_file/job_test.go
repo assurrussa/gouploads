@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	sharedoutbox "github.com/assurrussa/outbox/outbox"
 	outboxmocks "github.com/assurrussa/outbox/outbox/mocks"
 	"github.com/assurrussa/outbox/outbox/models"
@@ -19,6 +18,7 @@ import (
 	uploadfilejob "github.com/assurrussa/gouploads/domain/files/outbox/upload_file"
 	uploadsmocks "github.com/assurrussa/gouploads/domain/files/outbox/upload_file/mocks"
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

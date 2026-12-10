@@ -14,8 +14,9 @@ import (
 	"strings"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
+
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 const (
@@ -42,7 +43,7 @@ type Options struct {
 	videoResizerToken    string
 	tokenProvider        func(context.Context) (imageToken string, videoToken string)
 	artifactClient       artifactHTTPClient
-	logger               logger.Logger `option:"mandatory" validate:"required"`
+	logger               logger.Logger `option:"mandatory"`
 }
 
 type Service struct {
@@ -57,7 +58,18 @@ func Must(opts Options) *Service {
 	return service
 }
 
+// NewClientOptions configures the API without logging by default.
+func NewClientOptions(client httpClient, imageURL, videoURL string, options ...OptOptionsSetter) Options {
+	return NewOptions(client, imageURL, videoURL, nil, options...)
+}
+
+// WithLogger installs a host-provided logger. Nil leaves logging disabled.
+func WithLogger(log logger.Logger) OptOptionsSetter {
+	return func(options *Options) { options.logger = log }
+}
+
 func New(opts Options) (*Service, error) {
+	opts.logger = logger.Default(opts.logger)
 	if opts.artifactClient == nil {
 		opts.artifactClient = &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error {

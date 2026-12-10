@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	logger "github.com/assurrussa/gologger"
 	pgsql "github.com/assurrussa/outbox/backends/pgsql/storage"
 	"github.com/assurrussa/outbox/outbox"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -34,6 +33,7 @@ import (
 	"github.com/assurrussa/gouploads/infrastructure/storage/files/s3store"
 	"github.com/assurrussa/gouploads/infrastructure/storage/files/sourceurl"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 func provideFileRepo(db pgsql.Client, tx pgsql.TxManager) (*filerepo.Repo, error) {
@@ -44,7 +44,7 @@ func provideFileLoaderFileRepo(svc *filerepo.Repo) fileloader.FileRepo {
 	return svc
 }
 
-func provideFileLoader(repo fileloader.FileRepo, lg logger.Logger) (*fileloader.Service, error) {
+func provideFileLoader(repo fileloader.FileRepo, lg componentLogger) (*fileloader.Service, error) {
 	return fileloader.New(fileloader.NewOptions(repo, lg))
 }
 
@@ -115,14 +115,14 @@ func provideUploadService(
 	tx pgsql.TxManager,
 	outboxSvc *outbox.Service,
 	repo *filerepo.Repo,
-	lg logger.Logger,
+	lg componentLogger,
 	storage filestorage.Storage,
 ) (*uploadservice.Service, error) {
 	return uploadservice.NewWithProcessing(uploadservice.NewOptions(
 		tx,
 		outboxSvc,
 		repo,
-		lg.WithNamed("task_uploader"),
+		logger.Named(lg, "task_uploader"),
 		storage,
 	), uploadconfig.ProcessingMediaResizer)
 }
@@ -136,7 +136,7 @@ func provideEventFileAfterProcess(
 	tx pgsql.TxManager,
 	repo *filerepo.Repo,
 	eventStream eventstream.Publisher,
-	lg logger.Logger,
+	lg componentLogger,
 ) (*eventfileafterprocess.Service, error) {
 	return eventfileafterprocess.New(eventfileafterprocess.NewOptions(
 		tx,
@@ -150,7 +150,7 @@ func provideEventFileAfterProcess(
 func provideResizerSettingsCache(
 	ctx context.Context,
 	cfg uploadconfig.StorageConfig,
-	lg logger.Logger,
+	lg componentLogger,
 ) (*rcusettings.CacheService, error) {
 	useCase := &staticResizerSettingsUseCase{
 		data: rcusettings.Data{
@@ -160,13 +160,13 @@ func provideResizerSettingsCache(
 		},
 	}
 
-	return rcusettings.NewCache(ctx, lg.WithNamed("resizer_settings_cache"), useCase)
+	return rcusettings.NewCache(ctx, logger.Named(lg, "resizer_settings_cache"), useCase)
 }
 
 func provideClientResizer(
 	cfg uploadconfig.StorageConfig,
 	client *http.Client,
-	lg logger.Logger,
+	lg componentLogger,
 	settings *rcusettings.CacheService,
 ) (*clientresizer.Service, error) {
 	return clientresizer.New(clientresizer.NewOptions(
@@ -187,7 +187,7 @@ func provideUseCaseDeleteFile(
 	tx pgsql.TxManager,
 	repo *filerepo.Repo,
 	eventStream eventstream.Publisher,
-	lg logger.Logger,
+	lg componentLogger,
 	storage filestorage.Storage,
 	outboxSvc *outbox.Service,
 ) (*deletefile.UseCase, error) {
@@ -210,7 +210,7 @@ func provideUseCaseSendResizeFile(
 	sourceResolver sourceurl.Resolver,
 	eventStream eventstream.Publisher,
 	uploadCfg uploadconfig.StorageConfig,
-	lg logger.Logger,
+	lg componentLogger,
 ) (*sendresizefile.UseCase, error) {
 	return sendresizefile.New(sendresizefile.NewOptions(
 		repo,
@@ -229,7 +229,7 @@ func provideUseCaseListenResizeFile(
 	repo *filerepo.Repo,
 	outboxSvc *outbox.Service,
 	eventStream eventstream.Publisher,
-	lg logger.Logger,
+	lg componentLogger,
 ) (*listenresizefile.UseCase, error) {
 	return listenresizefile.New(listenresizefile.NewOptions(
 		repo,
@@ -245,7 +245,7 @@ func provideUseCaseUploadFile(
 	repo *filerepo.Repo,
 	resizer *clientresizer.Service,
 	eventStream eventstream.Publisher,
-	lg logger.Logger,
+	lg componentLogger,
 	storage filestorage.Storage,
 	outboxSvc *outbox.Service,
 ) (*uploadfile.UseCase, error) {
@@ -275,7 +275,7 @@ func provideUseCaseUploadFile(
 func provideUseCaseUploadRawFile(
 	uploadSvc *uploadservice.Service,
 	eventStream eventstream.Publisher,
-	lg logger.Logger,
+	lg componentLogger,
 ) (*uploadrawfile.UseCase, error) {
 	return uploadrawfile.New(uploadrawfile.NewOptions(
 		uploadSvc,

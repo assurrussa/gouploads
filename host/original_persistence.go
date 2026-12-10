@@ -6,7 +6,6 @@ import (
 	"errors"
 	"path/filepath"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
 
 	"github.com/assurrussa/gouploads/domain/files/model"
@@ -62,7 +61,7 @@ type OriginalPersistence struct {
 	Transaction    TransactionRunner
 	Outbox         UploadOutbox
 	TusStore       TusStore
-	Logger         logger.Logger
+	Logger         Logger
 	Events         EventPublisher
 	Storage        Storage
 	ContentScanner ContentScanner

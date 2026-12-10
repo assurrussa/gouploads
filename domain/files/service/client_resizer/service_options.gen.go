@@ -3,12 +3,14 @@
 package clientresizer
 
 import (
-	"context"
 	fmt461e464ebed9 "fmt"
 
-	logger "github.com/assurrussa/gologger"
 	errors461e464ebed9 "github.com/kazhuravlev/options-gen/pkg/errors"
 	validator461e464ebed9 "github.com/kazhuravlev/options-gen/pkg/validator"
+
+	"context"
+
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type OptOptionsSetter func(o *Options)
@@ -56,7 +58,6 @@ func (o *Options) Validate() error {
 	errs.Add(errors461e464ebed9.NewValidationError("client", _validate_Options_client(o)))
 	errs.Add(errors461e464ebed9.NewValidationError("mediaImageResizerURL", _validate_Options_mediaImageResizerURL(o)))
 	errs.Add(errors461e464ebed9.NewValidationError("mediaVideoResizerURL", _validate_Options_mediaVideoResizerURL(o)))
-	errs.Add(errors461e464ebed9.NewValidationError("logger", _validate_Options_logger(o)))
 	return errs.AsError()
 }
 
@@ -77,13 +78,6 @@ func _validate_Options_mediaImageResizerURL(o *Options) error {
 func _validate_Options_mediaVideoResizerURL(o *Options) error {
 	if err := validator461e464ebed9.GetValidatorFor(o).Var(o.mediaVideoResizerURL, "required,url"); err != nil {
 		return fmt461e464ebed9.Errorf("field `mediaVideoResizerURL` did not pass the test: %w", err)
-	}
-	return nil
-}
-
-func _validate_Options_logger(o *Options) error {
-	if err := validator461e464ebed9.GetValidatorFor(o).Var(o.logger, "required"); err != nil {
-		return fmt461e464ebed9.Errorf("field `logger` did not pass the test: %w", err)
 	}
 	return nil
 }

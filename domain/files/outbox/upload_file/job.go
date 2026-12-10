@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks
@@ -47,7 +47,7 @@ func New(opts Options) (*Job, error) {
 		return nil, fmt.Errorf("validate job options: %w", err)
 	}
 
-	opts.logger = opts.logger.WithNamed(loggerName)
+	opts.logger = logger.Named(opts.logger, loggerName)
 
 	return &Job{
 		Options: opts,

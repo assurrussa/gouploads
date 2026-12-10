@@ -3,8 +3,6 @@ package host
 import (
 	"context"
 
-	logger "github.com/assurrussa/gologger"
-
 	uploadhttp "github.com/assurrussa/gouploads/domain/files/transport/http"
 	"github.com/assurrussa/gouploads/shared/uploadstrategies"
 )
@@ -31,7 +29,7 @@ func NewUploadHandlerWithPolicy(
 	uploader TaskUploader,
 	repo FileRepository,
 	store TusStore,
-	lg logger.Logger,
+	lg Logger,
 	builder ContextBuilder,
 	composer URLComposer,
 	policy UploadHandlerPolicy,

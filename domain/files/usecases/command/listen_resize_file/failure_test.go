@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
@@ -15,6 +14,7 @@ import (
 	listenresizefile "github.com/assurrussa/gouploads/domain/files/usecases/command/listen_resize_file"
 	listenresizefilemocks "github.com/assurrussa/gouploads/domain/files/usecases/command/listen_resize_file/mocks"
 	eventstreammocks "github.com/assurrussa/gouploads/internal/events/mocks"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type failureRepo struct {

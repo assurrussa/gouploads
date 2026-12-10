@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 
 	clientresizer "github.com/assurrussa/gouploads/domain/files/service/client_resizer"
 	sendresizefile "github.com/assurrussa/gouploads/domain/files/usecases/command/send_resize_file"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks
@@ -50,7 +50,7 @@ func New(opts Options) (*Job, error) {
 		return nil, fmt.Errorf("validate job options: %w", err)
 	}
 
-	opts.logger = opts.logger.WithNamed(loggerName)
+	opts.logger = logger.Named(opts.logger, loggerName)
 
 	return &Job{
 		Options: opts,
