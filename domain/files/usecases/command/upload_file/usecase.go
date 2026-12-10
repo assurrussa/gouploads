@@ -194,7 +194,9 @@ func isCompletedFile(file model.File, uploader shared.FileUploader) bool {
 	return uploader.Status == shared.FileUploadTaskStatusCompleted || (uploader.Status == "" && len(file.GetData().Presets) > 0)
 }
 
-func (u *UseCase) createPayload(file model.File, job shared.FileEventAfterJob, uploader shared.FileUploader, finalizedAt time.Time) (string, error) {
+func (u *UseCase) createPayload(
+	file model.File, job shared.FileEventAfterJob, uploader shared.FileUploader, finalizedAt time.Time,
+) (string, error) {
 	if job.Payload != "" {
 		return job.Payload, nil
 	}
