@@ -20,9 +20,9 @@ type SQLSessionTransactions interface {
 	Tx(ctx context.Context) (*sql.Tx, error)
 }
 
-// SQLSessionRepository persists the S3 store's session state on MySQL or SQLite.
+// sqlSessionRepository persists the S3 store's session state on MySQL or SQLite.
 // Control fields are independent typed SQL columns; remaining state is JSON.
-type SQLSessionRepository struct {
+type sqlSessionRepository struct {
 	pool          *sql.DB
 	tx            SQLSessionTransactions
 	lock          string
@@ -31,10 +31,14 @@ type SQLSessionRepository struct {
 	finalizations string
 }
 
+// SQLSessionRepository is retained as an alias for source compatibility.
+// Host applications should use host.NewSQLTusStore.
+type SQLSessionRepository = sqlSessionRepository
+
 const sqlSessionColumns = "id, finalization_key, status, revision, expires_at, object_path, " +
 	"multipart_upload_id, lease_owner, lease_until, payload"
 
-var _ sessionRepository = (*SQLSessionRepository)(nil)
+var _ sessionRepository = (*sqlSessionRepository)(nil)
 
 // NewSQLSessionRepository does not run migrations or take ownership of pool.
 func NewSQLSessionRepository(dialect string, pool *sql.DB, tx SQLSessionTransactions) (*SQLSessionRepository, error) {
@@ -43,7 +47,7 @@ func NewSQLSessionRepository(dialect string, pool *sql.DB, tx SQLSessionTransact
 
 func newNamedSQLSessionRepository(
 	dialect string, pool *sql.DB, tx SQLSessionTransactions, sessions, finalizations string,
-) (*SQLSessionRepository, error) {
+) (*sqlSessionRepository, error) {
 	if pool == nil || tx == nil {
 		return nil, errors.New("tus SQL session repository requires a pool and transaction runner")
 	}
@@ -55,7 +59,7 @@ func newNamedSQLSessionRepository(
 	if sessions == finalizations {
 		return nil, errors.New("tus sessions and upload finalizations require different tables")
 	}
-	r := &SQLSessionRepository{pool: pool, tx: tx, sessions: `"` + sessions + `"`, finalizations: `"` + finalizations + `"`}
+	r := &sqlSessionRepository{pool: pool, tx: tx, sessions: `"` + sessions + `"`, finalizations: `"` + finalizations + `"`}
 	switch dialect {
 	case "mysql":
 		r.sessions = "`" + sessions + "`"
@@ -131,7 +135,7 @@ func scanSQLSession(row *sql.Row) (sqlSessionRow, error) {
 	return current, nil
 }
 
-func (r *SQLSessionRepository) Create(ctx context.Context, session s3Session) error {
+func (r *sqlSessionRepository) Create(ctx context.Context, session s3Session) error {
 	payload, err := encodeSQLSession(session)
 	if err != nil {
 		return err
@@ -143,12 +147,12 @@ func (r *SQLSessionRepository) Create(ctx context.Context, session s3Session) er
 	return err
 }
 
-func (r *SQLSessionRepository) Get(ctx context.Context, id string) (s3Session, error) {
+func (r *sqlSessionRepository) Get(ctx context.Context, id string) (s3Session, error) {
 	s, err := scanSQLSession(r.pool.QueryRowContext(ctx, "SELECT "+sqlSessionColumns+" FROM "+r.sessions+" WHERE id=?", id))
 	return s.s3Session, err
 }
 
-func (r *SQLSessionRepository) write(
+func (r *sqlSessionRepository) write(
 	ctx context.Context, id string, apply func(context.Context, *sql.Tx, *sqlSessionRow, time.Time) error,
 ) (s3Session, error) {
 	var current sqlSessionRow
@@ -171,7 +175,7 @@ func (r *SQLSessionRepository) write(
 	return current.s3Session, err
 }
 
-func (r *SQLSessionRepository) saveSQLSession(ctx context.Context, tx *sql.Tx, current *sqlSessionRow) error {
+func (r *sqlSessionRepository) saveSQLSession(ctx context.Context, tx *sql.Tx, current *sqlSessionRow) error {
 	payload, err := encodeSQLSession(current.s3Session)
 	if err != nil {
 		return err
@@ -215,7 +219,7 @@ func (s *sqlSessionRow) touch(now time.Time, ttl time.Duration) {
 	s.UpdatedAt = now
 }
 
-func (r *SQLSessionRepository) ClaimAppend(ctx context.Context, id string, expectedOffset int64,
+func (r *sqlSessionRepository) ClaimAppend(ctx context.Context, id string, expectedOffset int64,
 	owner string, leaseTTL, sessionTTL time.Duration,
 ) (s3Session, sessionClaim, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
@@ -241,7 +245,7 @@ func (r *SQLSessionRepository) ClaimAppend(ctx context.Context, id string, expec
 	return s, sessionClaim{Owner: owner, Fence: s.Revision}, nil
 }
 
-func (r *SQLSessionRepository) CommitPart(ctx context.Context, id string, claim sessionClaim, expectedOffset int64,
+func (r *sqlSessionRepository) CommitPart(ctx context.Context, id string, claim sessionClaim, expectedOffset int64,
 	part durablePart, mimeType string, sessionTTL time.Duration,
 ) (s3Session, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
@@ -263,7 +267,7 @@ func (r *SQLSessionRepository) CommitPart(ctx context.Context, id string, claim 
 	return s, nil
 }
 
-func (r *SQLSessionRepository) ClaimFinalize(
+func (r *sqlSessionRepository) ClaimFinalize(
 	ctx context.Context, id, owner string, leaseTTL, sessionTTL time.Duration,
 ) (s3Session, sessionClaim, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
@@ -288,7 +292,7 @@ func (r *SQLSessionRepository) ClaimFinalize(
 	return s, sessionClaim{Owner: owner, Fence: s.Revision}, nil
 }
 
-func (r *SQLSessionRepository) CommitFinalize(ctx context.Context, id string, claim sessionClaim) (s3Session, error) {
+func (r *sqlSessionRepository) CommitFinalize(ctx context.Context, id string, claim sessionClaim) (s3Session, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
 		if !s.matches(claim) || !s.busy(now) || s.Status != StatusFinalizing {
 			return ErrFenceLost
@@ -306,7 +310,7 @@ func (r *SQLSessionRepository) CommitFinalize(ctx context.Context, id string, cl
 	return s, nil
 }
 
-func (r *SQLSessionRepository) Release(ctx context.Context, id string, claim sessionClaim) error {
+func (r *sqlSessionRepository) Release(ctx context.Context, id string, claim sessionClaim) error {
 	_, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
 		if !s.matches(claim) {
 			return nil
@@ -320,7 +324,7 @@ func (r *SQLSessionRepository) Release(ctx context.Context, id string, claim ses
 	return err
 }
 
-func (r *SQLSessionRepository) Delete(ctx context.Context, id string) error {
+func (r *sqlSessionRepository) Delete(ctx context.Context, id string) error {
 	//nolint:gosec // Only the validated, quoted table identifier is concatenated.
 	tag, err := r.pool.ExecContext(ctx, "DELETE FROM "+r.sessions+" WHERE id=?", id)
 	if err != nil {
@@ -333,7 +337,7 @@ func (r *SQLSessionRepository) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-func (r *SQLSessionRepository) ListExpired(ctx context.Context, before time.Time, limit int) ([]string, error) {
+func (r *sqlSessionRepository) ListExpired(ctx context.Context, before time.Time, limit int) ([]string, error) {
 	if limit <= 0 {
 		return []string{}, nil
 	}
@@ -356,7 +360,7 @@ func (r *SQLSessionRepository) ListExpired(ctx context.Context, before time.Time
 	return ids, rows.Err()
 }
 
-func (r *SQLSessionRepository) HasMultipart(ctx context.Context, path, uploadID string) (bool, error) {
+func (r *sqlSessionRepository) HasMultipart(ctx context.Context, path, uploadID string) (bool, error) {
 	var exists bool
 	err := r.pool.QueryRowContext(ctx,
 		"SELECT EXISTS(SELECT 1 FROM "+r.sessions+" WHERE object_path=? AND multipart_upload_id=? AND status<>'ready')",
@@ -365,7 +369,7 @@ func (r *SQLSessionRepository) HasMultipart(ctx context.Context, path, uploadID 
 	return exists, err
 }
 
-func (r *SQLSessionRepository) TouchReady(ctx context.Context, id string, ttl time.Duration) (s3Session, error) {
+func (r *sqlSessionRepository) TouchReady(ctx context.Context, id string, ttl time.Duration) (s3Session, error) {
 	s, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
 		if s.Status != StatusReady {
 			return ErrUploadBusy
@@ -382,7 +386,7 @@ func (r *SQLSessionRepository) TouchReady(ctx context.Context, id string, ttl ti
 	return s, nil
 }
 
-func (r *SQLSessionRepository) ClaimCleanup(
+func (r *sqlSessionRepository) ClaimCleanup(
 	ctx context.Context, id string, before time.Time, owner string, ttl time.Duration,
 ) (cleanupClaim, error) {
 	var result cleanupClaim
@@ -414,7 +418,7 @@ func (r *SQLSessionRepository) ClaimCleanup(
 	return result, nil
 }
 
-func (r *SQLSessionRepository) DeleteClaimed(ctx context.Context, id string, claim sessionClaim) error {
+func (r *sqlSessionRepository) DeleteClaimed(ctx context.Context, id string, claim sessionClaim) error {
 	_, err := r.write(ctx, id, func(ctx context.Context, tx *sql.Tx, s *sqlSessionRow, now time.Time) error {
 		if !s.matches(claim) || !s.busy(now) || s.Status != StatusCleaning {
 			return ErrFenceLost
