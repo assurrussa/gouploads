@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	pgsql "github.com/assurrussa/outbox/backends/pgsql/storage"
 	"github.com/assurrussa/outbox/outbox"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
@@ -22,6 +21,7 @@ import (
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
 	"github.com/assurrussa/gouploads/internal/filejobs"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	"github.com/assurrussa/gouploads/internal/uploadtables"
 )
 
@@ -48,7 +48,7 @@ type OriginalRuntimeDeps struct {
 	Database    pgsql.Client
 	Transaction pgsql.TxManager
 	Outbox      UploadOutbox
-	Logger      logger.Logger
+	Logger      Logger
 	Events      EventPublisher
 	// Storage optionally supplies caller-owned persistence for local-driver
 	// runtimes. TUS spools locally and hands its reader to this same storage.

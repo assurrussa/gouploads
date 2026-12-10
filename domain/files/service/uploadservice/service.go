@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/google/uuid"
 
 	uploadconfig "github.com/assurrussa/gouploads/config"
@@ -20,6 +19,7 @@ import (
 	"github.com/assurrussa/gouploads/internal/filejobs"
 	"github.com/assurrussa/gouploads/internal/filepolicy"
 	"github.com/assurrussa/gouploads/internal/filesanitize"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	"github.com/assurrussa/gouploads/internal/pointer"
 )
 

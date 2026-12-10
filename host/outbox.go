@@ -3,7 +3,6 @@ package host
 import (
 	"errors"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
 
 	outboxdeleted "github.com/assurrussa/gouploads/domain/files/outbox/deleted_file"
@@ -14,6 +13,7 @@ import (
 	deletefileuc "github.com/assurrussa/gouploads/domain/files/usecases/command/delete_file"
 	sendresizeuc "github.com/assurrussa/gouploads/domain/files/usecases/command/send_resize_file"
 	uploadfileuc "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type (
@@ -24,7 +24,7 @@ type (
 )
 
 type OutboxJobDeps struct {
-	Logger                  logger.Logger
+	Logger                  Logger
 	UseCaseSendResize       *SendResizeCommand
 	UseCaseListenResize     *ListenResizeCommand
 	UseCaseUploadFile       *UploadFileCommand
@@ -45,9 +45,10 @@ func OutboxJobs(deps OutboxJobDeps) []outbox.Job {
 // BuildOutboxJobs accepts originals, the complete media pipeline, or both for
 // draining old jobs during migration. It never creates a missing media service.
 func BuildOutboxJobs(deps OutboxJobDeps) ([]outbox.Job, error) {
-	if deps.Logger == nil || deps.UseCaseDeleteFile == nil {
-		return nil, errors.New("upload jobs require logger and delete command")
+	if deps.UseCaseDeleteFile == nil {
+		return nil, errors.New("upload jobs require a delete command")
 	}
+	deps.Logger = logger.Default(deps.Logger)
 	media := deps.UseCaseSendResize != nil || deps.UseCaseListenResize != nil || deps.UseCaseUploadFile != nil
 	if media && (deps.UseCaseSendResize == nil || deps.UseCaseListenResize == nil || deps.UseCaseUploadFile == nil) {
 		return nil, errors.New("media jobs require send, listen and upload commands together")

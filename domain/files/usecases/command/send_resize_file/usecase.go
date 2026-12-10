@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 
@@ -19,6 +18,7 @@ import (
 	listenresizefile "github.com/assurrussa/gouploads/domain/files/usecases/command/listen_resize_file"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks
@@ -90,7 +90,7 @@ func (u *UseCase) Handle(ctx context.Context, req Request) (resp Response, errRe
 		return Response{}, fmt.Errorf("get fileModel %d: %w", req.FileID, err)
 	}
 
-	taskLogger := u.logger.WithAttrs(
+	taskLogger := logger.WithAttrs(u.logger,
 		slog.Int64("file_id", fileModel.ID),
 		slog.String("status", fileModel.GetData().Uploader.Status.String()),
 	)

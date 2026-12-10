@@ -5,11 +5,12 @@ package deletefile
 import (
 	fmt461e464ebed9 "fmt"
 
-	logger "github.com/assurrussa/gologger"
 	errors461e464ebed9 "github.com/kazhuravlev/options-gen/pkg/errors"
 	validator461e464ebed9 "github.com/kazhuravlev/options-gen/pkg/validator"
 
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type OptOptionsSetter func(o *Options)

@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	logger "github.com/assurrussa/gologger"
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 
 	"github.com/assurrussa/gouploads/domain/files/model"
 	"github.com/assurrussa/gouploads/domain/files/service/uploadservice"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks

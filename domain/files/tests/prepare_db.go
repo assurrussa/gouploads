@@ -11,11 +11,11 @@ import (
 	"sync"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/backends/pgsql/migrator"
 	pgsqlpgx "github.com/assurrussa/outbox/backends/pgsql/storage"
 	pgsqlclient "github.com/assurrussa/outbox/backends/pgsql/storage/pgsqlclient"
 	"github.com/assurrussa/outbox/backends/pgsql/storage/pgsqlinit"
+	logger "github.com/assurrussa/outbox/outbox/logger"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/assert"
@@ -92,7 +92,7 @@ func PrepareDB(
 	}
 	options.log("database: %s", dbName)
 
-	lg := CreateLogger(t).WithNamed(dbName)
+	lg := logger.NewLogger(CreateLogger(t).With("name", dbName).Handler())
 
 	port := Config.PostgresPort
 	if Config.PostgresPortLocal > 0 {

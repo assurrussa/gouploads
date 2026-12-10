@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
 
 	uploadhttp "github.com/assurrussa/gouploads/domain/files/transport/http"
@@ -57,7 +56,7 @@ func NewUploadHandler(
 	taskUploader TaskUploader,
 	fileRepo FileRepository,
 	tusStore TusStore,
-	lg logger.Logger,
+	lg Logger,
 	contextBuilder ContextBuilder,
 	urlComposer URLComposer,
 ) *UploadHandler {

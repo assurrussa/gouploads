@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -24,6 +23,7 @@ import (
 	testshelpers "github.com/assurrussa/gouploads/domain/files/tests"
 	filestorage "github.com/assurrussa/gouploads/infrastructure/storage/files"
 	"github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	"github.com/assurrussa/gouploads/internal/pointer"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )

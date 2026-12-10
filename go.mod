@@ -8,7 +8,6 @@ require (
 	github.com/Masterminds/squirrel v1.5.4
 	github.com/assurrussa/gocache v0.2.1
 	github.com/assurrussa/godi v0.11.1
-	github.com/assurrussa/gologger v0.1.0
 	github.com/assurrussa/outbox v0.12.0
 	github.com/assurrussa/outbox/backends/pgsql v0.12.0
 	github.com/aws/aws-sdk-go-v2 v1.41.11
@@ -41,7 +40,6 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.13.27 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.19.27 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
-	github.com/fatih/color v1.19.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.15 // indirect
 	github.com/go-playground/locales v0.14.1 // indirect
 	github.com/go-playground/universal-translator v0.18.1 // indirect

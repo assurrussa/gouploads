@@ -13,7 +13,6 @@ import (
 	"sync"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -24,6 +23,7 @@ import (
 	fileshared "github.com/assurrussa/gouploads/domain/files/shared"
 	"github.com/assurrussa/gouploads/internal/filepolicy"
 	"github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	"github.com/assurrussa/gouploads/shared/uploadstrategies"
 )
 

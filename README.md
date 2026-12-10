@@ -12,7 +12,7 @@ storage, durable finalization, safe cleanup and opt-in media processing.
 - **Zero-Redis TUS Fencing**: PostgreSQL transactional advisory locks (`pg_advisory_xact_lock`) and monotonic revisions guarantee atomic chunk offset validation and lease fencing without race conditions or Redis dependency.
 - **Transactional Outbox Integrity**: Upload metadata, background staging-to-final processing jobs, and cleanup plans are recorded within a single ACID transaction.
 - **Standard `net/http` Adapter**: Mount upload routes into **net/http or Chi**, or via standard handler adapters in **Gin/Echo**, using `host.NewStandardUploadHandler`, alongside native Fiber v3 support (`host.NewFiberUploadHandler`).
-- **Standard `log/slog`**: Seamlessly wrap standard Go `*slog.Logger` with `host.NewSlogLogger(slog.Default())` or use `gologger`.
+- **Optional logging**: Silent by default. Set `Logger` to a standard `*slog.Logger` or any implementation of `host.Logger`.
 - **Ready in 2 Minutes**: Try the runnable [Standalone Quickstart](examples/standalone-quickstart) with Docker Compose (PostgreSQL + MinIO + tus-js Web UI).
 
 ## Start without site or media-resizer
@@ -35,7 +35,6 @@ runtime, err := host.NewOriginalRuntime(host.StorageConfig{
     Database:    database,
     Transaction: transactionManager,
     Outbox:      outboxService,
-    Logger:      host.NewSlogLogger(slog.Default()), // or gologger
 })
 if err != nil {
     return err

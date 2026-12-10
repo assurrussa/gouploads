@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -18,6 +17,7 @@ import (
 	"github.com/assurrussa/gouploads/domain/files/shared"
 	eventstreammocks "github.com/assurrussa/gouploads/internal/events/mocks"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

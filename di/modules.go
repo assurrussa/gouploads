@@ -2,11 +2,21 @@ package di
 
 import (
 	sharedgodi "github.com/assurrussa/godi"
+
+	"github.com/assurrussa/gouploads/internal/logging"
 )
 
 // ModuleBootstrap registers helpers to assemble bootstrap dependencies and server.
 func ModuleBootstrap() sharedgodi.Dependencies {
+	return ModuleBootstrapWithLogger(nil)
+}
+
+type componentLogger struct{ logging.Logger }
+
+// ModuleBootstrapWithLogger registers GoUploads with an optional host logger.
+func ModuleBootstrapWithLogger(log logging.Logger) sharedgodi.Dependencies {
 	return sharedgodi.CollectDependencies(
+		sharedgodi.NewDependency(func() componentLogger { return componentLogger{logging.Default(log)} }),
 		sharedgodi.NewDependency(provideFileRepo, sharedgodi.WithKey(KeyFilesRepo)),
 		sharedgodi.NewDependency(provideTaskUploader, sharedgodi.WithKey(KeyFilesTaskUploader)),
 		sharedgodi.NewDependency(provideFileLoaderFileRepo, sharedgodi.WithKey(KeyFilesLoaderFileRepo)),

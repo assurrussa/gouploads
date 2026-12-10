@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	clientresizer "github.com/assurrussa/gouploads/domain/files/service/client_resizer"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 func TestAdmissionResponses(t *testing.T) {

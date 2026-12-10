@@ -7,12 +7,11 @@ import (
 	"io"
 	"strings"
 
-	logger "github.com/assurrussa/gologger"
-
 	"github.com/assurrussa/gouploads/domain/files/model"
 	clientresizer "github.com/assurrussa/gouploads/domain/files/service/client_resizer"
 	"github.com/assurrussa/gouploads/domain/files/shared"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type OriginalRepository interface {

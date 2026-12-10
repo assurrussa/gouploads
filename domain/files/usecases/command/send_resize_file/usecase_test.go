@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -21,6 +20,7 @@ import (
 	sendresizefile "github.com/assurrussa/gouploads/domain/files/usecases/command/send_resize_file"
 	sendresizefilemocks "github.com/assurrussa/gouploads/domain/files/usecases/command/send_resize_file/mocks"
 	eventstreammocks "github.com/assurrussa/gouploads/internal/events/mocks"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

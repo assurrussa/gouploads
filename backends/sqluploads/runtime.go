@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/outbox"
 
 	"github.com/assurrussa/gouploads/backends/internal/tablenames"
@@ -27,7 +26,7 @@ type Options struct {
 	Dialect        string
 	Pool           *sql.DB
 	Storage        host.StorageConfig
-	Logger         gologger.Logger
+	Logger         host.Logger
 	Events         host.EventPublisher
 	LocalStorage   host.Storage
 	ContentScanner host.ContentScanner

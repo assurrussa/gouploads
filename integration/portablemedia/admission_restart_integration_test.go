@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	gologger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/backends/pgsql/migrations"
 	"github.com/assurrussa/outbox/backends/pgsql/repositories/jobsfailedrepo"
 	"github.com/assurrussa/outbox/backends/pgsql/repositories/jobsrepo"
@@ -35,6 +34,7 @@ import (
 	"github.com/assurrussa/gouploads/host"
 	"github.com/assurrussa/gouploads/hosttest"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	gologger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 // TestIntegrationAdmissionContinuationRestart proves PostgreSQL persistence and

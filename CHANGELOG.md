@@ -10,6 +10,13 @@
   x/crypto to v0.57.0 and x/text to v0.42.0. Public upload APIs remain additive;
   the toolchain floor is an intentional build requirement change.
 
+### Changed
+
+- GoUploads logging is optional. The core module no longer depends on `gologger`;
+  `host.Logger` accepts a standard `*slog.Logger` or a matching host implementation.
+  The DI bootstrap is silent by default; use `host.BootstrapDependenciesWithLogger`
+  to connect the host's logger. Existing `host.NewSlogLogger` calls still work.
+
 ### Added
 
 - Opt-in M4A original uploads with canonical `audio/mp4` metadata and unchanged bytes. A bounded ISO BMFF signature plus the `.m4a` extension distinguishes them from MP4 video; this is not codec or track validation.

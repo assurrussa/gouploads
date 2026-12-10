@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,6 +19,7 @@ import (
 
 	clientresizer "github.com/assurrussa/gouploads/domain/files/service/client_resizer"
 	clientresizermocks "github.com/assurrussa/gouploads/domain/files/service/client_resizer/mocks"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

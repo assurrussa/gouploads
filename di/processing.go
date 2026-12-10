@@ -1,7 +1,6 @@
 package di
 
 import (
-	logger "github.com/assurrussa/gologger"
 	pgsql "github.com/assurrussa/outbox/backends/pgsql/storage"
 	"github.com/assurrussa/outbox/outbox"
 
@@ -12,6 +11,7 @@ import (
 	uploadfile "github.com/assurrussa/gouploads/domain/files/usecases/command/upload_file"
 	filestorage "github.com/assurrussa/gouploads/infrastructure/storage/files"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 const KeyFilesUseCaseFinalizeOriginal = "app.files.usecase.finalize_original"
@@ -21,7 +21,7 @@ func provideConfiguredUploadService(
 	tx pgsql.TxManager,
 	outboxSvc *outbox.Service,
 	repo *filerepo.Repo,
-	lg logger.Logger,
+	lg componentLogger,
 	storage filestorage.Storage,
 ) (*uploadservice.Service, error) {
 	cfg, err := uploadconfig.NormalizeProcessingConfig(cfg)
@@ -32,7 +32,7 @@ func provideConfiguredUploadService(
 		return provideUploadService(tx, outboxSvc, repo, lg, storage)
 	}
 	return uploadservice.NewWithProcessing(
-		uploadservice.NewOptions(tx, outboxSvc, repo, lg.WithNamed("task_uploader"), storage),
+		uploadservice.NewOptions(tx, outboxSvc, repo, logger.Named(lg, "task_uploader"), storage),
 		cfg.ProcessingMode,
 	)
 }
@@ -42,7 +42,7 @@ func provideUseCaseFinalizeOriginal(
 	tx pgsql.TxManager,
 	outboxSvc *outbox.Service,
 	repo *filerepo.Repo,
-	lg logger.Logger,
+	lg componentLogger,
 	storage filestorage.Storage,
 	events eventstream.Publisher,
 ) (*uploadfile.OriginalUseCase, error) {

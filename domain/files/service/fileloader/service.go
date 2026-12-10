@@ -5,9 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	logger "github.com/assurrussa/gologger"
-
 	commonmodels "github.com/assurrussa/gouploads/domain/files/model"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 //go:generate toolsmocks

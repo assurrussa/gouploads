@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 
@@ -20,6 +19,7 @@ import (
 	eventstream "github.com/assurrussa/gouploads/internal/events"
 	"github.com/assurrussa/gouploads/internal/filepolicy"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 const (

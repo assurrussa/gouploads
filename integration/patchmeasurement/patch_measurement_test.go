@@ -26,10 +26,9 @@ import (
 	"testing"
 	"time"
 
-	gologger "github.com/assurrussa/gologger"
-
 	"github.com/assurrussa/gouploads/domain/files/service/tusupload"
 	"github.com/assurrussa/gouploads/host"
+	gologger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 const (

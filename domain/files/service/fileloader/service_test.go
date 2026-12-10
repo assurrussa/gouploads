@@ -5,13 +5,13 @@ import (
 	"errors"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	commonmodel "github.com/assurrussa/gouploads/domain/files/model"
 	"github.com/assurrussa/gouploads/domain/files/service/fileloader"
 	fileloadermocks "github.com/assurrussa/gouploads/domain/files/service/fileloader/mocks"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 	tests "github.com/assurrussa/gouploads/internal/testsupport"
 )
 

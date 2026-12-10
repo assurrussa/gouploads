@@ -7,7 +7,6 @@ import (
 	"io"
 	"testing"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -20,6 +19,7 @@ import (
 	testshelpers "github.com/assurrussa/gouploads/domain/files/tests"
 	filestorage "github.com/assurrussa/gouploads/infrastructure/storage/files"
 	"github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 type serviceFinalizationRepo struct {

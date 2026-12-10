@@ -5,15 +5,15 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
-
 	externalconsumerprobe "github.com/assurrussa/gouploads/internal/externalconsumerprobe"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 )
 
 func main() {
-	log := logger.Default()
+	log := slog.Default()
 	if err := run(context.Background(), os.Args[1:], log); err != nil {
 		log.Error("main run function", logger.Error(err))
 		os.Exit(1)

@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	outboxtypes "github.com/assurrussa/outbox/shared/types"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -24,6 +23,7 @@ import (
 	"github.com/assurrussa/gouploads/internal/audiofixture"
 	eventstream "github.com/assurrussa/gouploads/internal/events"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
+	logger "github.com/assurrussa/gouploads/internal/logging"
 )
 
 var errOriginalTest = errors.New("original test failure")

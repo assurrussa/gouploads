@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	pgsql "github.com/assurrussa/outbox/backends/pgsql/storage"
 
 	cleanerfiles "github.com/assurrussa/gouploads/domain/files/usecases/command/cleaner_files"
 	cleanertusuploads "github.com/assurrussa/gouploads/domain/files/usecases/command/cleaner_tus_uploads"
+	"github.com/assurrussa/gouploads/internal/logging"
 )
 
 type (
@@ -32,8 +32,8 @@ func NewCleanTusRequest(before time.Time) CleanTusRequest {
 	return CleanTusRequest{Before: before}
 }
 
-func NewCleanFilesUseCase(lg logger.Logger, repo *FileRepo, tx pgsql.TxManager) *CleanFilesUseCase {
-	return cleanerfiles.Must(cleanerfiles.NewOptions(lg, repo, tx))
+func NewCleanFilesUseCase(lg Logger, repo *FileRepo, tx pgsql.TxManager) *CleanFilesUseCase {
+	return cleanerfiles.Must(cleanerfiles.NewOptions(logging.Default(lg), repo, tx))
 }
 
 func NewCleanTusUseCase(store TusStore) *CleanTusUseCase {

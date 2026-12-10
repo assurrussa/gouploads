@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	logger "github.com/assurrussa/gologger"
 	"github.com/assurrussa/outbox/backends/pgsql/migrator"
 	pgsqlpgx "github.com/assurrussa/outbox/backends/pgsql/storage"
 	pgsqlclient "github.com/assurrussa/outbox/backends/pgsql/storage/pgsqlclient"
 	"github.com/assurrussa/outbox/backends/pgsql/storage/pgsqlinit"
+	logger "github.com/assurrussa/outbox/outbox/logger"
 	"github.com/google/uuid"
 	"github.com/ilyakaznacheev/cleanenv"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -140,7 +140,7 @@ func PrepareDB(
 	}
 	options.log("database: %s", dbName)
 
-	lg := createLogger(t).WithNamed(dbName)
+	lg := logger.NewLogger(createLogger(t).With("name", dbName).Handler())
 	psqlCfg := pgsqlpgx.PSQLConfig{
 		Address:             postgresAddress(cfg),
 		Username:            cfg.PostgresUser,
@@ -244,19 +244,9 @@ func postgresAddress(cfg integrationConfig) string {
 	return address + ":" + strconv.Itoa(port)
 }
 
-func createLogger(t *testing.T) *logger.Log {
+func createLogger(t *testing.T) *slog.Logger {
 	t.Helper()
-
-	log, err := logger.NewLogger(logger.Config{
-		Env:       "production",
-		Level:     "info",
-		JSON:      true,
-		Rate:      0.0,
-		AddSource: false,
-	})
-	require.NoError(t, err)
-
-	return log
+	return slog.New(slog.NewJSONHandler(t.Output(), nil))
 }
 
 func migrateDatabase(
