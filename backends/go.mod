@@ -3,7 +3,7 @@ module github.com/assurrussa/gouploads/backends
 go 1.27.3
 
 require (
-	github.com/assurrussa/gouploads v0.16.0
+	github.com/assurrussa/gouploads v0.17.0
 	github.com/assurrussa/outbox v0.17.0
 	github.com/assurrussa/outbox/backends/mysql v0.17.2
 	github.com/assurrussa/outbox/backends/sqlite v0.17.2
@@ -15,7 +15,6 @@ require (
 	github.com/Masterminds/squirrel v1.5.4 // indirect
 	github.com/assurrussa/gocache v0.2.1 // indirect
 	github.com/assurrussa/godi v0.11.1 // indirect
-	github.com/assurrussa/gologger v0.1.0 // indirect
 	github.com/assurrussa/outbox/backends/pgsql v0.12.0 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.41.11 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.12 // indirect
@@ -29,7 +28,6 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.19.27 // indirect
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.103.1 // indirect
 	github.com/aws/smithy-go v1.27.1 // indirect
-	github.com/fatih/color v1.19.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.15 // indirect
 	github.com/georgysavva/scany/v2 v2.1.4 // indirect
 	github.com/go-playground/locales v0.14.1 // indirect
