@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/assurrussa/gouploads/domain/files/shared"
 	sharedtypes "github.com/assurrussa/gouploads/internal/identity"
@@ -15,6 +16,10 @@ type Payload struct {
 	FileID    int64              `json:"fileId"`
 	EventType string             `json:"eventType"`
 	Meta      map[string]any     `json:"meta"`
+	// FinalizedAt records when finalization prepared this durable job, not
+	// when the upload began or a mutable file row was last edited. It is nil
+	// for existing jobs and other producers, such as deletion.
+	FinalizedAt *time.Time `json:"finalizedAt,omitempty"`
 }
 
 func NewPayload(

@@ -162,16 +162,17 @@ func (u *UseCase) Handle(ctx context.Context, req Request) (Response, error) {
 }
 
 func (u *UseCase) enqueueAfterJobs(ctx context.Context, uploader shared.FileUploader, file model.File) error {
+	finalizedAt := time.Now().UTC()
 	for _, job := range uploader.AfterJobs {
 		name := strings.TrimSpace(job.JobName)
 		if name == "" {
 			continue
 		}
-		payload, err := u.createPayload(file, job, uploader)
+		payload, err := u.createPayload(file, job, uploader, finalizedAt)
 		if err != nil {
 			return fmt.Errorf("outbox create payload: %w", err)
 		}
-		if _, err := u.outbox.Put(ctx, name, payload, time.Now()); err != nil {
+		if _, err := u.outbox.Put(ctx, name, payload, finalizedAt); err != nil {
 			return fmt.Errorf("outbox put: %w", err)
 		}
 	}
@@ -193,7 +194,9 @@ func isCompletedFile(file model.File, uploader shared.FileUploader) bool {
 	return uploader.Status == shared.FileUploadTaskStatusCompleted || (uploader.Status == "" && len(file.GetData().Presets) > 0)
 }
 
-func (u *UseCase) createPayload(file model.File, job shared.FileEventAfterJob, uploader shared.FileUploader) (string, error) {
+func (u *UseCase) createPayload(
+	file model.File, job shared.FileEventAfterJob, uploader shared.FileUploader, finalizedAt time.Time,
+) (string, error) {
 	if job.Payload != "" {
 		return job.Payload, nil
 	}
@@ -208,8 +211,9 @@ func (u *UseCase) createPayload(file model.File, job shared.FileEventAfterJob, u
 	for key, value := range job.Meta {
 		meta[key] = value
 	}
-	return eventfileafterprocess.MarshalPayload(
-		eventfileafterprocess.NewPayload(uploader.UserUUID, uploader.Type, file.ID, job.JobName, meta))
+	payload := eventfileafterprocess.NewPayload(uploader.UserUUID, uploader.Type, file.ID, job.JobName, meta)
+	payload.FinalizedAt = &finalizedAt
+	return eventfileafterprocess.MarshalPayload(payload)
 }
 
 func (u *UseCase) publish(ctx context.Context, userID sharedtypes.UserID, event shared.FileUploadStatusEvent) {
