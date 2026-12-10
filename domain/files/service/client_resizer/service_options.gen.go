@@ -3,12 +3,11 @@
 package clientresizer
 
 import (
+	"context"
 	fmt461e464ebed9 "fmt"
 
 	errors461e464ebed9 "github.com/kazhuravlev/options-gen/pkg/errors"
 	validator461e464ebed9 "github.com/kazhuravlev/options-gen/pkg/validator"
-
-	"context"
 
 	logger "github.com/assurrussa/gouploads/internal/logging"
 )
