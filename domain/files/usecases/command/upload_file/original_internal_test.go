@@ -18,6 +18,7 @@ import (
 
 	"github.com/assurrussa/gouploads/domain/files/model"
 	deletedfilejob "github.com/assurrussa/gouploads/domain/files/outbox/deleted_file"
+	eventafter "github.com/assurrussa/gouploads/domain/files/service/event_file_after_process"
 	"github.com/assurrussa/gouploads/domain/files/shared"
 	filestorage "github.com/assurrussa/gouploads/infrastructure/storage/files"
 	"github.com/assurrussa/gouploads/internal/audiofixture"
@@ -350,4 +351,31 @@ func TestServiceOriginalFinalizationKeepsProvenanceAndDurableCallbackOnReplay(t 
 	require.Equal(t, 1, f.saves)
 	require.Len(t, f.jobs, 2)
 	require.Zero(t, f.events)
+}
+
+func TestOriginalAfterJobsCaptureOneFinalizationTime(t *testing.T) {
+	u, f := newOriginalFixture(t)
+	start := time.Now().UTC()
+	f.file.CreatedAt = start.Add(-16 * time.Minute)
+	f.file.UpdatedAt = f.file.CreatedAt
+	f.file.Data.Uploader.AfterJobs = []shared.FileEventAfterJob{
+		{JobName: "custom", Payload: `{ "exact" : true }`},
+		{JobName: "photo", Meta: map[string]any{"finalizedAt": "host value"}},
+		{JobName: "video"},
+	}
+	require.NoError(t, u.HandleOriginal(t.Context(), f.file.ID))
+	require.Len(t, f.jobs, 4)
+	require.Equal(t, `{ "exact" : true }`, f.jobs[0].payload)
+	photo, err := eventafter.UnmarshalPayload(f.jobs[1].payload)
+	require.NoError(t, err)
+	video, err := eventafter.UnmarshalPayload(f.jobs[2].payload)
+	require.NoError(t, err)
+	require.NotNil(t, photo.FinalizedAt)
+	require.NotNil(t, video.FinalizedAt)
+	require.False(t, photo.FinalizedAt.Before(start))
+	require.False(t, photo.FinalizedAt.After(time.Now().UTC()))
+	require.Equal(t, photo.FinalizedAt, video.FinalizedAt)
+	require.Equal(t, "host value", photo.Meta["finalizedAt"])
+	require.NoError(t, u.HandleOriginal(t.Context(), f.file.ID))
+	require.Len(t, f.jobs, 4)
 }
