@@ -438,6 +438,7 @@ func TestStreamingOriginalCanRetryAfterProcessKill(t *testing.T) {
 	if spool := os.Getenv(childSpool); spool != "" {
 		u.localSpoolRoot = spool
 		f.beforeSave = func(ctx context.Context) error {
+			//nolint:gosec // The parent passes its t.TempDir spool to the test child.
 			if err := os.WriteFile(filepath.Join(spool, "copy-in-progress"), nil, 0o600); err != nil {
 				return err
 			}
@@ -447,6 +448,7 @@ func TestStreamingOriginalCanRetryAfterProcessKill(t *testing.T) {
 		t.Fatalf("child copy returned: %v", u.HandleOriginal(t.Context(), f.file.ID))
 	}
 	u.localSpoolRoot = t.TempDir()
+	//nolint:gosec // Start this test binary with a fixed helper test selector.
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStreamingOriginalCanRetryAfterProcessKill$")
 	child.Env = append(os.Environ(), childSpool+"="+u.localSpoolRoot)
 	require.NoError(t, child.Start())
