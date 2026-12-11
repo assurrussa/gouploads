@@ -1020,3 +1020,15 @@ Make/Task environment probes; YAML graphs, shell syntax and diff checks passed.
   PostgreSQL, MySQL and SQLite operate without a second database, prove
   upload-resume/replay and atomic outbox rollback, and do not change an
   existing PostgreSQL schema or migration ledger.
+
+## Streaming original finalization
+
+- The host opt-in uses a bounded set of process locks on its persistent local
+  spool. Workers must mount the same spool. Locks are released on process death.
+  The default finalizer preserves the existing behavior for older hosts.
+- Finalization reads and rechecks file state in short writer transactions around
+  the storage copy. Follow-up jobs and file metadata commit together. Retries
+  reuse the deterministic destination after an ambiguous commit.
+- The package tests cover an available database writer during the storage copy
+  and recovery after a killed process releases its lock. The public
+  consumer test constructs the opt-in mode through the host facade.

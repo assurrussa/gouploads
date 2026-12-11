@@ -7,7 +7,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
 	"path"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -43,6 +46,7 @@ type originalFixture struct {
 	jobs                                              []originalTestJob
 	saves, events, deletes                            int
 	failSave, failUpdate, failCommit, ambiguousCommit bool
+	beforeSave                                        func(context.Context) error
 	failPutAt, puts                                   int
 }
 
@@ -119,6 +123,11 @@ func (f *originalFixture) SavePersist(ctx context.Context, input filestorage.Sav
 	}
 	if f.failSave {
 		return filestorage.StoredFile{}, errOriginalTest
+	}
+	if f.beforeSave != nil {
+		if err := f.beforeSave(ctx); err != nil {
+			return filestorage.StoredFile{}, err
+		}
 	}
 	body, err := io.ReadAll(input.Reader)
 	if err != nil {
@@ -378,4 +387,88 @@ func TestOriginalAfterJobsCaptureOneFinalizationTime(t *testing.T) {
 	require.Equal(t, "host value", photo.Meta["finalizedAt"])
 	require.NoError(t, u.HandleOriginal(t.Context(), f.file.ID))
 	require.Len(t, f.jobs, 4)
+}
+
+func TestStreamingOriginalReleasesWriterDuringCopy(t *testing.T) {
+	u, f := newOriginalFixture(t)
+	u.copyTimeout = time.Second
+	u.localSpoolRoot = t.TempDir()
+	started, release := make(chan struct{}), make(chan struct{})
+	f.beforeSave = func(ctx context.Context) error {
+		if ctx.Value(originalTxKey{}) != nil {
+			return errors.New("copy holds a write transaction")
+		}
+		close(started)
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	id := f.file.ID
+	done := make(chan error, 2)
+	go func() { done <- u.HandleOriginal(t.Context(), id) }()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("copy ended early: %v", err)
+	case <-time.After(time.Second):
+		t.Fatal("copy did not start")
+	}
+	go func() { done <- u.HandleOriginal(t.Context(), id) }()
+	require.NoError(t, f.RunInTx(t.Context(), func(ctx context.Context) error {
+		file, err := f.GetByIDForUpdate(ctx, id)
+		require.NoError(t, err)
+		require.False(t, isCompletedFile(file, file.GetData().Uploader))
+		return nil
+	}))
+	close(release)
+	for range 2 {
+		require.NoError(t, <-done)
+	}
+	require.Equal(t, 1, f.saves)
+	require.Len(t, f.jobs, 2)
+}
+
+func TestStreamingOriginalCanRetryAfterProcessKill(t *testing.T) {
+	const childSpool = "GOUPLOADS_ORIGINAL_TEST_CHILD_SPOOL"
+	u, f := newOriginalFixture(t)
+	u.copyTimeout = 20 * time.Second
+	if spool := os.Getenv(childSpool); spool != "" {
+		u.localSpoolRoot = spool
+		f.beforeSave = func(ctx context.Context) error {
+			//nolint:gosec // The parent passes its t.TempDir spool to the test child.
+			if err := os.WriteFile(filepath.Join(spool, "copy-in-progress"), nil, 0o600); err != nil {
+				return err
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		t.Fatalf("child copy returned: %v", u.HandleOriginal(t.Context(), f.file.ID))
+	}
+	u.localSpoolRoot = t.TempDir()
+	//nolint:gosec // Start this test binary with a fixed helper test selector.
+	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStreamingOriginalCanRetryAfterProcessKill$")
+	child.Env = append(os.Environ(), childSpool+"="+u.localSpoolRoot)
+	require.NoError(t, child.Start())
+	t.Cleanup(func() {
+		_ = child.Process.Kill()
+		_ = child.Wait()
+	})
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(u.localSpoolRoot, "copy-in-progress"))
+		return err == nil
+	}, 5*time.Second, 10*time.Millisecond, "child did not enter its storage write")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, u.HandleOriginal(ctx, f.file.ID), context.DeadlineExceeded)
+	require.Zero(t, f.saves, "the second writer copied while the first process had the lock")
+
+	require.NoError(t, child.Process.Kill())
+	require.Error(t, child.Wait())
+	require.NoError(t, u.HandleOriginal(t.Context(), f.file.ID))
+	require.Equal(t, 1, f.saves)
+	require.True(t, isCompletedFile(f.file, f.file.GetData().Uploader))
 }

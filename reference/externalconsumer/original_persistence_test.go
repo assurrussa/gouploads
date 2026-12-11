@@ -106,6 +106,20 @@ func TestOriginalRuntimeWithCallerPersistence(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestStreamingOriginalRuntimeThroughHostFacade(t *testing.T) {
+	t.Parallel()
+
+	const copyTimeout = 2 * time.Minute
+	cfg := host.StorageConfig{Local: host.StorageLocalConfig{Root: t.TempDir()}}
+	cfg.EnableStreamingOriginals(copyTimeout)
+	deps := host.OriginalPersistence{Files: &consumerFiles{}, Transaction: consumerTx{}, Outbox: consumerJobs{}}
+	runtime, err := host.NewOriginalRuntimeWithPersistence(cfg, deps)
+	require.NoError(t, err)
+	require.Len(t, runtime.Jobs, 2)
+	require.Equal(t, "finalize_original_file", runtime.Jobs[0].Name())
+	require.Greater(t, runtime.Jobs[0].ExecutionTimeout(), copyTimeout)
+}
+
 func TestOriginalRuntimeWithCallerPersistenceRequiresS3Handoff(t *testing.T) {
 	t.Parallel()
 	cfg := host.StorageConfig{Driver: host.StorageDriverS3}
