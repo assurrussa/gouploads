@@ -517,3 +517,14 @@ Existing envelopes and envelopes from other producers may omit it. A
 host-supplied `FileEventAfterJob.Payload` is passed through byte-for-byte; it is
 not modified by the finalizer. Host-supplied `Meta` does not set the top-level
 `finalizedAt` field.
+
+### Streaming finalization on one host
+
+When the final disk can block a writer long enough to affect other requests,
+call `StorageConfig.EnableStreamingOriginals(timeout)` before building the
+original-only runtime. All consumers of the upload queue must mount the same
+persistent **local** spool and deploy support for this option before enabling
+it. File locks serialize original copies across processes on that filesystem.
+The worker copies outside a write transaction and validates the current file
+again before committing metadata and the follow-up jobs. The copy timeout is
+independent of the queue lease and the process shutdown timeout.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"time"
 
 	sharedjob "github.com/assurrussa/outbox/shared/job"
 )
@@ -27,6 +28,15 @@ func New(handler Handler) (*Job, error) {
 }
 
 func (j *Job) Name() string { return JobName }
+
+func (j *Job) ExecutionTimeout() time.Duration {
+	if bounded, ok := j.handler.(interface{ OriginalCopyTimeout() time.Duration }); ok {
+		if limit := bounded.OriginalCopyTimeout(); limit > 0 {
+			return limit + 15*time.Second
+		}
+	}
+	return j.DefaultJob.ExecutionTimeout()
+}
 
 func (j *Job) Handle(ctx context.Context, data string) error {
 	payload, err := UnmarshalPayload(data)

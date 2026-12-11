@@ -9,15 +9,25 @@ const (
 )
 
 type StorageConfig struct {
-	AppDomainURL   string              `toml:"app_domain_url" long:"app-domain-url" env:"APP_DOMAIN_URL" value-default:"https://localhost"`
-	Driver         string              `toml:"driver" long:"storage-driver" env:"STORAGE_DRIVER" value-default:"local" validate:"required,oneof=local s3"`
-	ProcessingMode ProcessingMode      `toml:"processing_mode" long:"storage-processing-mode" env:"STORAGE_PROCESSING_MODE" value-default:"original_only" validate:"omitempty,oneof=original_only media_resizer"`
-	Public         StoragePublicConfig `toml:"public"`
-	Local          StorageLocalConfig  `toml:"local"`
-	S3             StorageS3Config     `toml:"s3"`
-	Image          ImagePipelineConfig `toml:"image_pipeline"`
-	Video          VideoPipelineConfig `toml:"video_pipeline"`
-	Tus            StorageTusConfig    `toml:"tus"`
+	// OriginalCopyTimeout opts a host with a shared local spool into copying
+	// outside the database transaction. Zero preserves the existing behavior.
+	OriginalCopyTimeout time.Duration       `toml:"-"`
+	AppDomainURL        string              `toml:"app_domain_url" long:"app-domain-url" env:"APP_DOMAIN_URL" value-default:"https://localhost"`
+	Driver              string              `toml:"driver" long:"storage-driver" env:"STORAGE_DRIVER" value-default:"local" validate:"required,oneof=local s3"`
+	ProcessingMode      ProcessingMode      `toml:"processing_mode" long:"storage-processing-mode" env:"STORAGE_PROCESSING_MODE" value-default:"original_only" validate:"omitempty,oneof=original_only media_resizer"`
+	Public              StoragePublicConfig `toml:"public"`
+	Local               StorageLocalConfig  `toml:"local"`
+	S3                  StorageS3Config     `toml:"s3"`
+	Image               ImagePipelineConfig `toml:"image_pipeline"`
+	Video               VideoPipelineConfig `toml:"video_pipeline"`
+	Tus                 StorageTusConfig    `toml:"tus"`
+}
+
+// EnableStreamingOriginals lets a Go host resolve a private final copy without
+// holding a database write transaction. All writers must share the same
+// persistent local spool and compatible locking implementation.
+func (c *StorageConfig) EnableStreamingOriginals(timeout time.Duration) {
+	c.OriginalCopyTimeout = timeout
 }
 
 type StoragePublicConfig struct {

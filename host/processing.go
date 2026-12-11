@@ -165,6 +165,9 @@ func buildOriginalRuntime(
 	if cfg.Driver != StorageDriverLocal && cfg.Driver != StorageDriverS3 {
 		return nil, errors.New("original runtime storage driver must be local or s3")
 	}
+	if cfg.OriginalCopyTimeout != 0 && cfg.Driver != StorageDriverLocal {
+		return nil, errors.New("streaming originals require a shared local spool")
+	}
 	if cfg.Driver == StorageDriverLocal && strings.TrimSpace(cfg.Local.Root) == "" {
 		return nil, errors.New("original runtime requires an explicit local storage root")
 	}
@@ -203,6 +206,8 @@ func buildOriginalRuntime(
 		BaseFolder:      cfg.Public.Prefix,
 		DeliveryBaseURL: fileurl.BaseURL(cfg),
 		StagingPrefixes: []string{"tmp/uploads", prefix},
+		CopyTimeout:     cfg.OriginalCopyTimeout,
+		LocalSpoolRoot:  cfg.Local.Root,
 	}, deps.ContentScanner)
 	if err != nil {
 		return nil, err

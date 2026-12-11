@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/assurrussa/gouploads/domain/files/model"
 	clientresizer "github.com/assurrussa/gouploads/domain/files/service/client_resizer"
@@ -36,14 +37,18 @@ type OriginalOptions struct {
 	BaseFolder      string
 	DeliveryBaseURL string
 	StagingPrefixes []string
+	CopyTimeout     time.Duration
+	LocalSpoolRoot  string
 }
 
 // OriginalUseCase reuses media finalization's artifact validation, storage,
 // metadata, event and cleanup primitives. Its only input is a persisted file ID.
 type OriginalUseCase struct {
-	core     *UseCase
-	repo     OriginalRepository
-	prefixes []string
+	core           *UseCase
+	repo           OriginalRepository
+	prefixes       []string
+	copyTimeout    time.Duration
+	localSpoolRoot string
 }
 
 func NewOriginal(opts OriginalOptions) (*OriginalUseCase, error) {
@@ -74,8 +79,14 @@ func NewOriginal(opts OriginalOptions) (*OriginalUseCase, error) {
 			return nil, errors.New("original destination and staging prefixes must not overlap")
 		}
 	}
+	if opts.CopyTimeout < 0 || opts.CopyTimeout > time.Hour || opts.CopyTimeout > 0 && opts.LocalSpoolRoot == "" {
+		return nil, errors.New("original copy requires a local spool and a bounded timeout")
+	}
 	core.allowAudioOriginal = true
-	return &OriginalUseCase{core: core, repo: opts.Repository, prefixes: prefixes}, nil
+	return &OriginalUseCase{
+		core: core, repo: opts.Repository, prefixes: prefixes,
+		copyTimeout: opts.CopyTimeout, localSpoolRoot: opts.LocalSpoolRoot,
+	}, nil
 }
 
 func (u *OriginalUseCase) HandleOriginal(ctx context.Context, fileID int64) error {
@@ -84,6 +95,9 @@ func (u *OriginalUseCase) HandleOriginal(ctx context.Context, fileID int64) erro
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if u.copyTimeout > 0 {
+		return u.handleStreamingOriginal(ctx, fileID)
 	}
 	var completed model.File
 	var uploader shared.FileUploader

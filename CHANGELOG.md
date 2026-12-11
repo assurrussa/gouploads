@@ -23,6 +23,11 @@
 
 ### Added
 
+- Opt-in streaming original finalization through
+  `host.StorageConfig.EnableStreamingOriginals`. Workers sharing a persistent
+  local spool copy bytes outside the database write transaction and commit only
+  after rechecking the original file. Existing hosts keep the current default.
+
 - Opt-in M4A original uploads with canonical `audio/mp4` metadata and unchanged bytes. A bounded ISO BMFF signature plus the `.m4a` extension distinguishes them from MP4 video; this is not codec or track validation.
 
 - Service-owned reader uploads through `host.ReaderRequest.Service` and
